@@ -247,6 +247,23 @@ if [ "$fell_back" -eq 1 ]; then
   say "  Until then, re-run it after every edit, and edit only in the repo."
 fi
 
+# This repo does not manage VS Code's settings.json yet (plans/vscode-settings.md),
+# so a setting the workflow depends on has to be set by hand on each machine.
+# Without git.detectWorktrees, a session's worktree never shows in Source Control.
+case "$(uname -s)" in
+  Darwin) vsdir="$HOME/Library/Application Support/Code/User" ;;
+  Linux)  vsdir="$HOME/.config/Code/User" ;;
+  *)      vsdir="${APPDATA:-$HOME/AppData/Roaming}/Code/User" ;;
+esac
+vssettings="${VSCODE_USER_DIR:-$vsdir}/settings.json"
+if [ -f "$vssettings" ] &&
+  ! grep -Eq '"git\.detectWorktrees"[[:space:]]*:[[:space:]]*true' "$vssettings"; then
+  say
+  say "Note: set this in VS Code's settings by hand; this repo does not manage them:"
+  say "  \"git.detectWorktrees\": true    in $vssettings"
+  say "  Without it, Claude sessions' worktrees do not show in Source Control."
+fi
+
 # Deliberately the last thing printed, and deliberately not a quiet line in the
 # middle of the install. A gate nobody knows is off is the failure mode the
 # README names: the layer misses "anyone who never enabled it". Installing a

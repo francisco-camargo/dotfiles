@@ -121,6 +121,16 @@ Every reinstall added one more.
 Backups collect in `~/.claude/backups/`, which nothing loads.
 The general point holds for anything else installed here: `~/.claude` is not a plain directory, and where a file sits decides whether it runs.
 
+## Settings to set by hand
+
+This repo does not manage VS Code's `settings.json` yet; [VS Code settings](../plans/vscode-settings.md) plans that.
+Until it does, set these by hand on each machine:
+
+- `"git.detectWorktrees": true`, so each Claude session's worktree shows as its own row in the Source Control view. VS Code defaults it to false.
+
+`install.sh` checks VS Code's `settings.json` for each one and prints a note when it is missing.
+It never edits that file.
+
 ## When settings changes take effect
 
 Claude Code watches its settings files and applies most edits to a running session without a restart, hooks and permission rules included.
