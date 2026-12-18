@@ -16,8 +16,6 @@ Claude Code has its own worktree support: a `--worktree` (`-w`) flag on `claude`
 Before writing any instructions, try them and record here.
 Still to find out:
 
-- What happens to the worktree and branch when the session ends while still in it; the tool says it asks whether to keep or remove.
-- Whether a session started in a worktree applies the permission rules in the copied `.claude/settings.local.json`, and whether it shares the main checkout's project memory or starts empty. A session moved in with `EnterWorktree` keeps the settings it loaded at launch, so only a fresh session answers this.
 - How the VS Code extension and the desktop app start a new session in a worktree, compared with the CLI.
 
 If the built-in support covers starting and cleaning up, the work below is a convention and a landing skill; if not, it is also a script that wraps `git worktree add`.
@@ -41,6 +39,15 @@ Tried on 2026-12-18 in a scratch repo on this machine, by moving a running VS Co
 - A `.worktreeinclude` at the repo root copies the ignored files it lists, such as `.env`, into a new worktree, even when the `.worktreeinclude` itself is uncommitted. The copies are plain files, so an edit in the worktree does not reach the main checkout.
 - `.claude/settings.local.json` is copied into every new worktree, whether `.worktreeinclude` lists it or not.
 - Ignored copies do not stop a remove: `ExitWorktree` deleted a worktree holding them with no prompt.
+
+Tried the same day with the CLI, `claude -w <name>`, in the same scratch repo.
+This machine has no `claude` on `PATH`; the VS Code extension's bundled `claude.exe` ran it.
+
+- `-w` refuses to start in a folder whose trust dialog has not been accepted. Run `claude` there once and accept it first.
+- A session started in a worktree obeys the permission rules in the copied `.claude/settings.local.json`: it refused a command that file denies. A session moved in with `EnterWorktree` keeps the settings it loaded at launch instead.
+- A session in a worktree uses the main checkout's project memory, `~/.claude/projects/<main checkout>/memory/`, so what it saves outlives the worktree.
+- Ending a session in an unchanged worktree removes the worktree and its branch without asking.
+- Ending one with uncommitted changes asks whether to keep or remove the worktree, with keep chosen by default. Remove deletes the worktree, its branch, and the changes, and leaves the main checkout untouched.
 
 ## Committing in a shared tree
 
