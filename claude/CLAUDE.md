@@ -163,6 +163,21 @@ Most commits need no body at all.
 Add one only when the subject cannot carry the reason, and hold it to a sentence or two saying why, since the diff already says what.
 Wrap a body at 72 characters.
 
+## Parallel sessions
+
+Several sessions may work on one repo at once, so a session that changes files in a repo works in its own git worktree.
+Before the first edit, `cd` into the repo and call `EnterWorktree`, with a short name for the task.
+A session that only reads or answers questions needs none.
+
+When the work is done and committed, offer to land it with the `land-branch` skill.
+Work left in a worktree is not on `main`, so say so before the session ends.
+
+In every session, worktree or not:
+
+- Run `git status` before committing. If files this session did not touch are staged, stop and say so.
+- Commit by path: `git commit -m "..." -- <paths>`. The exception is a new executable script on Windows, where this drops the executable flag: commit it without paths once nothing else is staged.
+- Never unstage or reset what this session did not stage.
+
 ## Pull requests
 
 Title a pull request as you would a commit subject.

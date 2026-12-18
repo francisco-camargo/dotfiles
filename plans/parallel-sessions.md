@@ -93,14 +93,14 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 - [x] Try Claude Code's worktree support in a scratch repo, from a session in VS Code: enter a worktree, check it shows as its own row in Source Control, and write the answers into "What to find out first".
 - [x] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch. Have it also find worktrees left by closed sessions, and offer to remove the ones with nothing to lose.
 - [x] Set `worktree.baseRef` to `head` in `claude/settings.json`, so a worktree starts from local `main` and has the commits not pushed yet.
-- [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: every session that changes files in a repo uses a worktree, with branch naming, the working loop, and the rules under "Committing in a shared tree".
+- [x] Add a "Parallel sessions" section to `claude/CLAUDE.md`: every session that changes files in a repo uses a worktree, with branch naming, the working loop, and the rules under "Committing in a shared tree".
 - [ ] Run two sessions on this repo at once, each on its own plan, and land both.
 - [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and drop the reminder from `install.sh` once that plan places `settings.json`.
 
 ## Docs to update
 
 - [x] `README.md`: add the skill to "What's here" and "Skills".
-- [ ] `docs/standing-instructions.md`: mention the "Parallel sessions" section if it lists the file's sections.
+- [x] `docs/standing-instructions.md`: mention the "Parallel sessions" section if it lists the file's sections. It does not.
 - [ ] `TODO.md`: drop this plan's line once done.
 
 ## Updates to send
