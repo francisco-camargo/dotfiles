@@ -1,6 +1,6 @@
 ---
 name: land-branch
-description: Land a Claude session's worktree branch on the main checkout's branch (rebase, run the checks, fast-forward), then remove the worktree and branch, and find worktrees that closed sessions left behind. Use when asked to land, merge, or finish a session's work or worktree, or to list or clean up worktrees.
+description: Land a Claude session's worktree branch on the main checkout's branch (rebase, run the checks, then fast-forward, or open a pull request where GitHub requires one), then remove the worktree and branch, and find worktrees that closed sessions left behind. Use when asked to land, merge, or finish a session's work or worktree, or to list or clean up worktrees.
 ---
 
 # Land a session's branch
@@ -11,7 +11,7 @@ Where the main checkout's branch has another name, use that name for `main` belo
 
 Landing changes `main`.
 Land when the user asks for it; otherwise say what would land and ask first.
-The merge then brings up its own approval prompt.
+The merge, or the push and pull request, then brings up its own approval prompt.
 
 Never pass `--force` or `-D`, and never discard changes: the plain commands refuse to delete work, and that refusal is the safeguard.
 
@@ -35,6 +35,31 @@ In the worktree:
 
 ## 3. Land it
 
+Ask GitHub whether `main` takes changes only through a pull request:
+
+```sh
+gh api 'repos/{owner}/{repo}/rules/branches/main' --jq '.[].type'
+```
+
+If it prints `pull_request`, follow [Land by pull request](#land-by-pull-request).
+Otherwise, follow [Land by local merge](#land-by-local-merge).
+That includes a 403, which a private repo on a free plan returns because GitHub enforces no rules there, and a repo with no GitHub remote.
+On any other error, such as no network or no `gh`, say that you could not check and ask which way to land.
+
+### Land by pull request
+
+Leave the local `main` alone until the pull request merges: GitHub refuses a push of it, and it would sit ahead of GitHub's.
+
+1. In the worktree, run `git fetch origin` and `git rebase origin/main`. If that brought in commits, run the checks again.
+2. Show the user `git log --oneline origin/main..HEAD`, and ask if they have not already said to land.
+3. Run `git push -u origin <branch>`, then `gh pr create --base main`. Open each command with the location lines the global `CLAUDE.md` asks for.
+4. Give the user the link. Ask them to merge with "Create a merge commit": a squash or a rebase gives the commits other hashes, and step 4 then refuses to delete the branch.
+5. Once they have merged, leave the worktree with `ExitWorktree` and `action: "keep"`, run `git pull --ff-only` in the main checkout, and go to step 4.
+
+Until then, the worktree stays, and `list.sh` shows it as `work`.
+
+### Land by local merge
+
 1. Show the user `git log --oneline main..HEAD`, and ask if they have not already said to land.
 2. Leave the worktree with `ExitWorktree` and `action: "keep"`. A session inside a worktree cannot run git in the main checkout. Use keep, since remove would delete the branch before it lands.
 3. In the main checkout, check that `git branch --show-current` prints `main`.
@@ -57,7 +82,7 @@ git branch -d <branch>
 
 If either refuses, stop and report why.
 
-Do not push; say how many commits `main` is ahead, and leave pushing to the user.
+Do not push `main`; say how many commits it is ahead, and leave pushing to the user.
 
 ## 5. Offer to clear leftovers
 
