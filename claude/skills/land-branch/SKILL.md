@@ -9,8 +9,9 @@ Each session works in its own worktree, under `.claude/worktrees/<name>/`, on it
 This skill brings that branch onto `main` in the main checkout and cleans up after it.
 Where the main checkout's branch has another name, use that name for `main` below.
 
-Landing changes `main`, and no permission prompt covers it.
+Landing changes `main`.
 Land when the user asks for it; otherwise say what would land and ask first.
+The merge then brings up its own approval prompt.
 
 Never pass `--force` or `-D`, and never discard changes: the plain commands refuse to delete work, and that refusal is the safeguard.
 
@@ -37,7 +38,7 @@ In the worktree:
 1. Show the user `git log --oneline main..HEAD`, and ask if they have not already said to land.
 2. Leave the worktree with `ExitWorktree` and `action: "keep"`. A session inside a worktree cannot run git in the main checkout. Use keep, since remove would delete the branch before it lands.
 3. In the main checkout, check that `git branch --show-current` prints `main`.
-4. Run `git merge --ff-only <branch>`.
+4. Run `git merge --ff-only <branch>`, opening the command with the location lines the global `CLAUDE.md` asks for. They name the main checkout, where the merge lands.
 
 If the merge says it cannot fast-forward, another session landed first: go back to step 2 with `EnterWorktree` and the worktree's `path`.
 If it says local changes would be overwritten, the main checkout has uncommitted edits to the same files: leave them alone and tell the user.

@@ -20,13 +20,12 @@ gate() {
     sed -e 's/\\\\/\\/g'
 }
 
-git_gate="$(gate 'git commit/push needs')"
 sed_gate="$(gate 'No editing with sed')"
 py_gate="$(gate 'Run Python through uv')"
 
 # The sed and uv gates each have a Bash and a PowerShell handler, since an
 # `if` rule names one tool. Their commands must stay identical.
-for g in git_gate sed_gate py_gate; do
+for g in sed_gate py_gate; do
   [[ -n "${!g}" ]] || { printf 'FAIL  could not find %s in settings.json\n' "$g"; exit 1; }
   if [[ "$(printf '%s\n' "${!g}" | sort -u | wc -l)" -ne 1 ]]; then
     printf 'FAIL  copies of %s differ\n' "$g"
@@ -67,19 +66,13 @@ expect() {
   fi
 }
 
-expect ask   'git commit'                 "$git_gate" 'git commit -m x'
-expect ask   'git push on a later line'   "$git_gate" $'cd repo\ngit push'
-expect ask   'git -C repo commit'         "$git_gate" 'git -C repo commit -m x'
-expect ask   'git commit inside bash -c'  "$git_gate" "bash -c 'git commit -m x'"
-expect ask   'git commit alone'           "$git_gate" 'git commit'
-expect ask   'git commit, then ;'         "$git_gate" 'git commit; ls'
-expect ask   'git commit over two lines'  "$git_gate" $'git -C repo \\\ncommit -m x'
-expect ask   'git commit after a tab'     "$git_gate" $'git\tcommit -m x'
-expect ask   'git commit below a comment' "$git_gate" $'# Repo: r\ngit commit -m x'
-expect allow 'git status'                 "$git_gate" 'git status'
-expect allow 'a file named commit-...'    "$git_gate" 'git add -- claude/hooks/commit-location.sh'
-expect allow 'a top file named commit-x'  "$git_gate" 'git add -- commit-x.sh'
-expect allow 'a folder named push'        "$git_gate" 'git add -- src/push/a.sh'
+# The git gate is a script with a test of its own, commit-location-test.sh.
+if grep -qF '"command": "bash ~/.claude/hooks/commit-location.sh"' "$settings"; then
+  echo 'ok    settings.json runs the git gate'
+else
+  echo 'FAIL  settings.json does not run the git gate'
+  failed=1
+fi
 
 expect deny  'sed -i'                     "$sed_gate" "sed -i 's/a/b/' f"
 expect deny  'sed -i after &&'            "$sed_gate" "cd x && sed -i 's/a/b/' f"

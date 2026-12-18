@@ -15,13 +15,13 @@ A merger written in awk would fail quietly on a nested key, which is the failure
 
 ## The two pieces
 
-- **Hook bodies in scripts.** `claude/hooks/git-gate.sh`, `sed-gate.sh`, and `uv-gate.sh`, with `settings.json` holding stanzas that call them. It shrinks the block a person has to paste, and makes each gate testable on its own rather than by pulling a string back out of JSON, which the uv gate's escaping already argues for.
+- **Hook bodies in scripts.** `sed-gate.sh` and `uv-gate.sh` beside the git gate's `claude/hooks/commit-location.sh`, with `settings.json` holding stanzas that call them. It shrinks the block a person has to paste, and makes each gate testable on its own rather than by pulling a string back out of JSON, which the uv gate's escaping already argues for.
 - **The project-level route.** Hook entries merge across settings levels rather than replacing each other, so the gates work committed to a project's `.claude/settings.json`. Everyone who clones that repo gets the gates, and no home directory is touched.
 
 ## Steps
 
-- [x] Have `install.sh` place `claude/hooks/`, with the commit location gate as its first script.
-- [ ] Move each other gate's body into a script under `claude/hooks/`, and have `settings.json` call it.
+- [x] Have `install.sh` place `claude/hooks/`, with the git approval gate as its first script.
+- [ ] Move the `sed` and uv gates' bodies into a script under `claude/hooks/`, and have `settings.json` call it.
 - [ ] Point `tests/hooks-test.sh` at the scripts.
 - [ ] Write the project-level route as a snippet a repo can commit.
 

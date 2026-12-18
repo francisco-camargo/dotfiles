@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Feed sample commits to claude/hooks/commit-location.sh and check that it
-# refuses each one whose description does not say where the commit lands.
+# refuses each one that does not say where it lands, and asks about the rest.
 #
 #   tests/commit-location-test.sh
 set -euo pipefail
@@ -41,16 +41,21 @@ json() {
   s="${s//\\/\\\\}"
   s="${s//\"/\\\"}"
   s="${s//$'\n'/\\n}"
+  s="${s//$'\t'/\\t}"
   printf '%s' "$s"
 }
 
 # The last argument is the location lines to put on top, or empty for none.
 out=""
+tool=Bash
 expect() {
   local want="$1" name="$2" dir="$3" cmd="${5:+$5$'\n'}$4" got=allow
-  out="$(printf '{"session_id":"t","cwd":"%s","tool_name":"Bash","tool_input":{"command":"%s","description":"%s"}}' \
-    "$(json "$dir")" "$(json "$cmd")" "Do it" | bash "$hook")"
-  case "$out" in *'"deny"'*) got=deny ;; esac
+  out="$(printf '{"session_id":"t","cwd":"%s","tool_name":"%s","tool_input":{"command":"%s","description":"%s"}}' \
+    "$(json "$dir")" "$tool" "$(json "$cmd")" "Do it" | bash "$hook")"
+  case "$out" in
+    *'"deny"'*) got=deny ;;
+    *'"ask"'*)  got=ask ;;
+  esac
   if [ "$got" = "$want" ]; then
     printf 'ok    %s\n' "$name"
   else
@@ -59,12 +64,14 @@ expect() {
   fi
 }
 
-expect allow 'main checkout, named'             "$a"  'git commit -m x' "$at_a"
-expect allow 'worktree, named'                  "$wt" 'git commit -m x' "$at_wt"
-expect allow 'detached head, named'             "$b"  'git commit -m x' "$at_b"
-expect allow 'a subfolder is still the repo'    "$a/sub" 'git commit -m x' "$at_a"
-expect allow 'push, named'                      "$a"  'git push' "$at_a"
+# The location is right.
+expect ask   'main checkout, named'             "$a"  'git commit -m x' "$at_a"
+expect ask   'worktree, named'                  "$wt" 'git commit -m x' "$at_wt"
+expect ask   'detached head, named'             "$b"  'git commit -m x' "$at_b"
+expect ask   'a subfolder is still the repo'    "$a/sub" 'git commit -m x' "$at_a"
+expect ask   'push, named'                      "$a"  'git push' "$at_a"
 
+# The location is missing or wrong.
 expect deny  'no location'                      "$a"  'git commit -m x' ''
 case "$out" in
   *'# Repo: alpha\n# Branch: main\n# Worktree: main checkout'*) echo 'ok      ...and the refusal gives the right one' ;;
@@ -79,28 +86,81 @@ expect deny  'location only in the message'     "$a"  "git commit -m '$at_a'" ''
 expect deny  'location below the commit'        "$a"  "git commit -m x"$'\n'"$at_a" ''
 expect deny  'lines out of order'               "$a"  'git commit -m x' $'# Branch: main\n# Repo: alpha\n# Worktree: main checkout'
 
-expect allow 'cd, then commit, named'           "$a"  'cd "../beta two" && git commit -m x' "$at_b"
+# The command changes folder first.
+expect ask   'cd, then commit, named'           "$a"  'cd "../beta two" && git commit -m x' "$at_b"
 expect deny  'cd, then commit, old location'    "$a"  'cd "../beta two" && git commit -m x' "$at_a"
-expect allow 'cd on an earlier line'            "$tmp" $'cd alpha\ngit commit -m x' "$at_a"
-expect allow 'two cds'                          "$tmp" 'cd alpha; cd .claude/worktrees/wt; git commit -m x' "$at_wt"
-expect allow 'git -C'                           "$tmp" "git -C '$b' commit -m x" "$at_b"
+expect ask   'cd on an earlier line'            "$tmp" $'cd alpha\ngit commit -m x' "$at_a"
+expect ask   'two cds'                          "$tmp" 'cd alpha; cd .claude/worktrees/wt; git commit -m x' "$at_wt"
+expect ask   'git -C'                           "$tmp" "git -C '$b' commit -m x" "$at_b"
 expect deny  'git -C, old location'             "$a"  "git -C '$b' commit -m x" "$at_a"
-expect allow 'a cd in a closed subshell'        "$a"  '(cd "../beta two"; ls); git commit -m x' "$at_a"
-expect allow 'a cd in the same subshell'        "$a"  '(cd "../beta two"; git commit -m x)' "$at_b"
-expect allow 'commit, then push'                "$a"  'git commit -m x && git push' "$at_a"
-expect allow 'a commit heredoc'                 "$a"  $'git commit -F - <<\'EOF\'\nUse cd\n\ncd somewhere; then look.\nEOF' "$at_a"
+expect ask   'a cd in a closed subshell'        "$a"  '(cd "../beta two"; ls); git commit -m x' "$at_a"
+expect ask   'a cd in the same subshell'        "$a"  '(cd "../beta two"; git commit -m x)' "$at_b"
+expect ask   'a cd in a closed substitution'    "$a"  'x="$(cd "../beta two"; ls)" && git commit -m x' "$at_a"
+expect ask   'commit, then push'                "$a"  'git commit -m x && git push' "$at_a"
 
+# The gate cannot tell where the commit lands.
 expect deny  'cd to a variable'                 "$a"  'cd "$there" && git commit -m x' "$at_a"
+expect deny  'cd to a substitution'             "$a"  'cd "$(pwd)" && git commit -m x' "$at_a"
+expect deny  'git -C with a substitution'       "$a"  'git -C "$(pwd)" commit -m x' "$at_a"
 expect deny  'cd to a folder not there yet'     "$a"  'cd nowhere && git commit -m x' "$at_a"
 expect deny  'a branch switch first'            "$a"  'git switch -c new && git commit -m x' "$at_a"
-expect allow 'a file checkout first'            "$a"  'git checkout -- f && git commit -m x' "$at_a"
+expect ask   'a file checkout first'            "$a"  'git checkout -- f && git commit -m x' "$at_a"
 expect deny  'two commits in two places'        "$a"  'git commit -m x && cd "../beta two" && git commit -m y' "$at_a"
 expect deny  'commit inside bash -c'            "$a"  "bash -c 'git commit -m x'" "$at_a"
+expect deny  'commit in a script fed to bash'   "$a"  $'bash <<EOF\ngit commit -m x\nEOF' ''
+expect deny  'commit through xargs'             "$a"  'echo x | xargs git commit -m' "$at_a"
 expect deny  'GIT_DIR set'                      "$a"  'GIT_DIR=../x/.git git commit -m x' "$at_a"
 
-expect allow 'git status'                       "$a"  'git status' ''
+# A commit written another way still needs its location.
+expect deny  'over two lines'                   "$a"  $'git \\\ncommit -m x' ''
+expect deny  'after a tab'                      "$a"  $'git\tcommit -m x' ''
+expect deny  'an option with a space in it'     "$a"  'git -c user.name="A B" commit -m x' ''
+expect deny  'quoted git'                       "$a"  '"git" commit -m x' ''
+expect deny  'a path to git'                    "$a"  '/usr/bin/git commit -m x' ''
+expect deny  'under timeout'                    "$a"  'timeout 60 git commit -m x' ''
+expect deny  'under nohup'                      "$a"  'nohup git commit -m x &' ''
+expect deny  'in an if'                         "$a"  'if true; then git commit -m x; fi' ''
+expect deny  'in a substitution'                "$a"  'out=$(git commit -m x)' ''
+expect deny  'in a quoted substitution'         "$a"  'out="$(git commit -m x 2>&1)"' ''
+expect deny  'in backticks'                     "$a"  'out=`git commit -m x`' ''
+expect deny  'after a heredoc'                  "$a"  $'cat > f <<EOF\nit\'s\nEOF\ngit commit -m x' ''
+expect deny  'after an apostrophe in a comment' "$a"  $'# don\'t\ngit commit -m x' ''
+
+# Other commands that put commits on a branch, here or on GitHub.
+expect ask   'merge, named'                     "$a"  'git merge --ff-only topic' "$at_a"
+expect ask   'merge, then clean up'             "$a"  'git merge --ff-only topic && git worktree remove x && git branch -d topic' "$at_a"
+expect deny  'merge with no location'           "$a"  'git merge --ff-only topic' ''
+expect deny  'revert with no location'          "$a"  'git revert HEAD' ''
+expect deny  'cherry-pick with no location'     "$a"  'git cherry-pick abc' ''
+expect allow 'merge --abort'                    "$a"  'git merge --abort' ''
+expect deny  'a message that says --abort'      "$a"  'git commit -m "Use --abort here"' ''
+expect allow 'git merge-base'                  "$a"  'git merge-base main topic' ''
+expect deny  'gh pr create with no location'    "$a"  'gh pr create --fill' ''
+expect ask   'gh pr merge, named'               "$a"  'gh pr merge 12 --squash' "$at_a"
+expect ask   'gh pr merge in a named repo'      "$a"  'gh pr merge 12 --repo me/other' ''
+expect allow 'gh pr view'                       "$a"  'gh pr view 12' ''
+
+# Text that only mentions a commit is not one.
+expect allow 'a commit written to a file'       "$a"  "printf 'git commit -F - <<EOF' >> big; head -c 9 big | tr a b" ''
+heredoc=$'git commit -q -m "$(cat <<\'EOF\'\nFix "it"; it\'s done\n\ncd elsewhere\ngit push now works, and git switch too.\nEOF\n)" -- f 2>&1 | tail -n 1'
+expect ask   'a message by heredoc'             "$a"  "$heredoc" "$at_a"
+expect ask   'a message in quotes'              "$a"  "git commit -m 'a; git switch b' && git push" "$at_a"
+expect ask   'a message over several lines'     "$a"  $'git commit -m "Fix\n\ncd elsewhere\ngit push" -- f' "$at_a"
+expect allow 'a file written by heredoc'        "$a"  $'cat > a.md <<EOF\nRun:\ngit commit -m x\nEOF' ''
+expect allow 'a commit in a comment'            "$a"  $'ls # then\n# git commit -m x' ''
+expect allow 'a file named commit-...'          "$a"  'git add -- claude/hooks/commit-location.sh src/push/a.sh' ''
+expect allow 'git status'                      "$a"  'git status' ''
 expect allow 'git log about commits'            "$a"  'git log --grep commit' ''
+expect allow 'git stash push'                   "$a"  'git stash push -u -m x' ''
+expect allow 'git commit-tree'                  "$a"  'git commit-tree abc' ''
 expect allow 'a search for the words'           "$a"  "grep -rn 'git commit' docs" ''
+expect allow 'a search with ; in quotes'        "$a"  "grep -rn 'x; git commit' docs" ''
 expect allow 'a folder with no repo'            "$tmp/plain" 'git commit -m x' ''
+
+tool=PowerShell
+expect ask   'PowerShell, named'                "$a"  'git commit -m x' "$at_a"
+expect deny  'PowerShell, a quoted path to git' "$a"  '& "C:\Program Files\Git\bin\git.exe" commit -m x' ''
+expect deny  'PowerShell, over two lines'       "$a"  $'git `\ncommit -m x' ''
+expect ask   'PowerShell, a here-string'        "$a"  $'git commit -m @\'\nFix it\'s\n\ncd elsewhere\ngit push\n\'@' "$at_a"
 
 exit "$failed"

@@ -7,20 +7,21 @@ A `PreToolUse` hook runs before a Bash or PowerShell tool call and can let it th
 The git gate backs its hook with further layers of permission rules; the rest are the hook alone.
 
 To drop a gate, delete its entry in `hooks.PreToolUse`.
-To turn a refusal into a prompt, change that entry's `"permissionDecision": "deny"` to `"ask"`.
+To turn a `sed` or uv refusal into a prompt, change that entry's `"permissionDecision": "deny"` to `"ask"`.
 
 ## Rules for every gate
 
 Keep these when you edit a gate.
 
-### `sed` and `grep` only
+### Standard shell tools only
 
+Use `bash`, `sed`, `grep`, and `awk`.
 Use no `jq`, `node`, or `python`, none of which are reliably installed.
 Keep it that way, or a hook will silently stop firing on a machine that lacks the dependency.
 
 ### Test the pattern after JSON escaping
 
-Each pattern is a string inside `settings.json`, so an alternation written `\|\|` at a shell prompt has to survive as `\\|\\|`, and `\.` as `\\.`.
+The `sed` and uv patterns are strings inside `settings.json`, so an alternation written `\|\|` at a shell prompt has to survive as `\\|\\|`, and `\.` as `\\.`.
 Get that wrong and the pattern still parses, still exits 0, and matches nothing.
 Test the string pulled back out of `settings.json`, not the one typed into the shell.
 
@@ -29,7 +30,7 @@ To match a literal backslash, write `[\\]` in the JSON: `grep` reads a backslash
 
 ### A command can start on a later line
 
-The hooks read the raw JSON payload, where a newline in a multi-line command arrives as the two characters `\n`.
+The `sed` and uv gates read the raw JSON payload, where a newline in a multi-line command arrives as the two characters `\n`.
 A gate that anchors a command to the start or to `;`, `&&`, `|` must also accept `\n` before it, or the second line of a call slips through.
 
 ### A gate runs only when its command does
@@ -45,23 +46,24 @@ The git gate already shows the whole command for approval.
 
 ### Run the test after a change
 
-`tests/hooks-test.sh` runs each gate as written in `settings.json` against sample commands; run it after changing one.
+`tests/hooks-test.sh` runs the `sed` and uv gates as written in `settings.json` against sample commands, and `tests/commit-location-test.sh` does the same for the git gate's script.
+Run the one that covers the gate you changed.
 
 ## The git approval gate
 
-This gate requires your approval before Claude runs `git commit` or `git push`.
-It has three layers, because the first two have gaps:
+This gate requires your approval before Claude puts commits on a branch, here or on GitHub: `git commit`, `push`, `merge`, `revert`, and `cherry-pick`, and `gh pr create` and `merge`.
+It has three layers:
 
-1. **`hooks.PreToolUse`**: a sed+grep command that reads the command out of the tool payload and forces an approval prompt when `commit` or `push` follows `git` as a word of its own, so a file named `commit-location.sh` does not count. It catches forms the permission rules below miss: an option before the subcommand, as in `git -C /repo commit`, and git run inside another shell, as in `bash -c 'git commit'`.
-2. **`permissions.ask`**: rules for `Bash(git commit:*)`, `Bash(git push:*)` and the PowerShell equivalents. Claude Code checks them against each part of a chained command, so they catch `cd /repo && git commit`. `ask` rules beat `allow` rules, so a project cannot grant itself permission later.
+1. **`hooks.PreToolUse`**: `claude/hooks/commit-location.sh`, which reads the command, checks that it [says where it lands](#it-names-the-repo-branch-and-worktree), and forces an approval prompt. It catches forms the permission rules below miss, such as an option before the subcommand, as in `git -C /repo commit`.
+2. **`permissions.ask`**: rules for `Bash(git commit:*)`, `Bash(git push:*)` and the PowerShell equivalents, which still ask if the script is missing. Claude Code checks them against each part of a chained command, so they catch `cd /repo && git commit`. `ask` rules beat `allow` rules, so a project cannot grant itself permission later.
 3. **`autoMode.soft_deny`**: stops auto mode's classifier from approving a commit itself, and spells out that "save this" or "version this" is not authorization.
 
 To tighten it from "prompt me" to "never, I'll run git myself", move the entries from `permissions.ask` to `permissions.deny`.
 
-## The commit location gate
+### It names the repo, branch, and worktree
 
 With several repos and worktrees open, the approval prompt for a commit does not say which one it lands in.
-This gate refuses `git commit` and `git push` unless the command opens with comment lines like these:
+The gate refuses a command unless it opens with comment lines like these:
 
 ```sh
 # Repo: dotfiles
@@ -83,12 +85,20 @@ A commit lands where the command has moved to, so the gate follows `cd` and `git
 Where it cannot tell, it refuses and asks for the earlier steps to run in their own call: a `cd` to a variable, a branch switch before the commit, commits in two places, or git run inside `bash -c`.
 
 For a push, the lines name the branch checked out there; a command that pushes another branch names it itself.
+`gh pr` with `--repo` ignores the folder, so it asks without the lines.
+
+### It reads quotes and heredocs
+
+`claude/hooks/split-steps.awk` splits the command into steps the way a shell does.
+A commit message or a file that mentions `git push` is text, and does not set off the gate.
+Matching the words anywhere in the command did, and prompted for staging a file named `commit-location.sh`.
+
+The cost is that the gate misses git run from inside another program, such as a Python script.
 
 ### It lives in a script
 
-The logic is too long for a string in JSON, so `settings.json` calls `claude/hooks/commit-location.sh`, which `install.sh` places at `~/.claude/hooks/`.
-It needs only `bash`, `git`, and `grep`.
-If the script is missing, this gate does nothing and the git approval gate still asks.
+The logic is too long for a string in JSON, so `settings.json` calls the script, which `install.sh` places at `~/.claude/hooks/`.
+It needs only `bash`, `git`, `grep`, and `awk`.
 Run `tests/commit-location-test.sh` after changing it.
 
 ## The sed gate
@@ -110,7 +120,7 @@ The refusal names the alternatives, so the response is to use the `Edit` tool or
 
 This step took a second try to get right; keep it if you edit the gate.
 
-The hook reads the command out of the tool payload with the same `sed -n 's/.*"command"...//p'` extraction as the git gate.
+The hook reads the command out of the tool payload with a `sed -n 's/.*"command"...//p'` extraction.
 That extraction is greedy in one direction only: it strips everything before the command but leaves the rest of the JSON, including the `description` field, on the line.
 Any description containing `files,` or `functions,` then reads as an `s,` substitution and blocks a harmless command.
 The second `sed 's/"[,}].*$//'` cuts the line at the end of the command value, which stops it.

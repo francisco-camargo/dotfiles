@@ -59,7 +59,7 @@ Until then, run `./install.sh` again after each edit, or the change never reache
 | --- | --- | --- |
 | `claude/settings.json` | `~/.claude/settings.json` | Model choice, and the [hooks](docs/hooks.md) |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | [Standing instructions](docs/standing-instructions.md) for every session, everywhere |
-| `claude/hooks/` | `~/.claude/hooks/` | Scripts that [hooks](docs/hooks.md#the-commit-location-gate) in `settings.json` call |
+| `claude/hooks/` | `~/.claude/hooks/` | Scripts that [hooks](docs/hooks.md#the-git-approval-gate) in `settings.json` call |
 | `claude/skills/md-to-pdf/` | `~/.claude/skills/md-to-pdf/` | A [skill](claude/skills/md-to-pdf/SKILL.md) that renders a Markdown file to a print-ready PDF |
 | `claude/skills/repo-template-check/` | `~/.claude/skills/repo-template-check/` | A [skill](claude/skills/repo-template-check/SKILL.md) that checks a repo against repo-template |
 | `claude/skills/memory-audit/` | `~/.claude/skills/memory-audit/` | A [skill](claude/skills/memory-audit/SKILL.md) that moves Claude's per-project memories into visible files |
@@ -74,8 +74,7 @@ Until then, run `./install.sh` again after each edit, or the change never reache
 
 `claude/settings.json` holds `PreToolUse` hooks, called gates, that run before a Bash or PowerShell tool call:
 
-- **The git approval gate** asks before `git commit` or `git push`.
-- **The commit location gate** refuses either one unless the command opens by naming the repo, branch, and worktree.
+- **The git approval gate** asks before a commit, push, merge, or pull request, and refuses one that does not open by naming the repo, branch, and worktree.
 - **The sed gate** refuses `sed` edits.
 - **The uv gate** refuses a bare `python` and points to `uv`.
 

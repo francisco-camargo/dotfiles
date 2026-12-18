@@ -150,7 +150,7 @@ Stage in one tool call and commit in the next, never in one command: the user in
 Do not stop to ask first, and do not print the diff: the staged change is there to read, and the user accepts or refuses the commit at the permission prompt on `git commit`.
 
 Before every commit, name where it lands, so the user can find its row in VS Code's Source Control.
-Open every `git commit` and `git push` command with these comment lines, in this order:
+Open every `git commit`, `push`, `merge`, `revert`, and `cherry-pick`, and every `gh pr create` and `merge`, with these comment lines, in this order:
 
 ```sh
 # Repo: <folder of the main checkout>
