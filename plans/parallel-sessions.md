@@ -25,6 +25,23 @@ Before writing any instructions, try them in a scratch repo and record here:
 
 If the built-in support covers starting and cleaning up, the work below is a convention and a landing skill; if not, it is also a script that wraps `git worktree add`.
 
+### Found so far
+
+Tried in a scratch repo on another machine:
+
+- VS Code's Source Control view lists a worktree as a child row under its repo, with its own Staged Changes and diff, once `git.detectWorktrees` is true. That setting defaults to false.
+- A worktree under `.claude/worktrees/` shows as untracked in the main checkout, so every repo needs that path ignored.
+
+## Until then
+
+Sessions that share one working tree share one index, so one session's `git commit` takes the files another staged.
+Until each session has its own worktree, and wherever sessions still share a tree:
+
+- `git add`, `git rm`, and `git mv` need approval, as `git commit` does, so staging and committing are separate prompts.
+- A session runs `git status` before committing, and stops if files it did not touch are staged.
+- A session commits by path, `git commit -m "..." -- <paths>`, so the commit takes only its own files.
+- A session never unstages or resets what it did not stage.
+
 ## The working loop
 
 1. Start: a session gets a worktree on a fresh branch cut from `main`, named for the task.
@@ -44,7 +61,11 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 ## Steps
 
 - [ ] Try Claude Code's worktree support in a scratch repo and write the answers into "What to find out first".
-- [ ] Make Git ignore `.claude/worktrees/` in every repo, by the route the open question settles.
+- [ ] Gate `git add`, `git rm`, and `git mv` behind approval in `claude/settings.json`: the `permissions.ask` rules, the git gate hook, and the auto mode rule, with cases in `tests/hooks-test.sh`.
+- [ ] Replace "stage, then commit in the next call" in the "Commits" section of `claude/CLAUDE.md` with the rules under "Until then".
+- [ ] Commit by path in the planning and memory-audit skills.
+- [ ] Make Git ignore `.claude/worktrees/` in every repo: keep a global excludes file at `git/ignore`, and have `install.sh` place it at `~/.config/git/ignore`, which Git reads when `core.excludesFile` is unset.
+- [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over.
 - [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: when to use a worktree, branch naming, and the working loop.
 - [ ] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch.
 - [ ] Run two sessions on this repo at once, each on its own plan, and land both.
@@ -61,7 +82,6 @@ None.
 
 ## Open questions
 
-- Where to ignore `.claude/worktrees/`: a global excludes file from the [git config plan](git-config.md), or repo-template's `.gitignore`. I lean towards the global excludes file, since it covers repos that never took the template, but it waits on that plan.
 - Whether landing should fast-forward `main` locally or open a pull request. I lean towards local fast-forward for solo repos, since a pull request adds a round trip with no reviewer.
 - Whether to add a Stop hook that runs `git status` after each reply, to list every file a session changed, including changes made through Bash (`perl -pi`, `awk > file`) that no Edit diff shows. With one session, reviewing each commit makes it redundant; with several, nobody watches each one. I lean towards a check in `land-branch` instead: refuse to remove a worktree with uncommitted or untracked files, since that is the point where a stray change would be lost.
 - Whether to keep worktrees inside the repo (Claude's default) or beside it, such as `../<repo>.worktrees/<name>/`. I lean towards Claude's default, unless path length bites on Windows.
