@@ -92,7 +92,7 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 - [x] Make Git ignore `.claude/worktrees/` in every repo: keep a global excludes file at `git/ignore`, and have `install.sh` place it at `~/.config/git/ignore`, which Git reads when `core.excludesFile` is unset.
 - [x] Try Claude Code's worktree support in a scratch repo, from a session in VS Code: enter a worktree, check it shows as its own row in Source Control, and write the answers into "What to find out first".
 - [x] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch. Have it also find worktrees left by closed sessions, and offer to remove the ones with nothing to lose.
-- [ ] Set `worktree.baseRef` to `head` in `claude/settings.json`, so a worktree starts from local `main` and has the commits not pushed yet.
+- [x] Set `worktree.baseRef` to `head` in `claude/settings.json`, so a worktree starts from local `main` and has the commits not pushed yet.
 - [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: every session that changes files in a repo uses a worktree, with branch naming, the working loop, and the rules under "Committing in a shared tree".
 - [ ] Run two sessions on this repo at once, each on its own plan, and land both.
 - [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and drop the reminder from `install.sh` once that plan places `settings.json`.
