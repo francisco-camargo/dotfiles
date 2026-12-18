@@ -95,7 +95,7 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 - [x] Set `worktree.baseRef` to `head` in `claude/settings.json`, so a worktree starts from local `main` and has the commits not pushed yet.
 - [x] Add a "Parallel sessions" section to `claude/CLAUDE.md`: every session that changes files in a repo uses a worktree, with branch naming, the working loop, and the rules under "Committing in a shared tree".
 - [ ] Run two sessions on this repo at once, each on its own plan, and land both.
-- [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and drop the reminder from `install.sh` once that plan places `settings.json`.
+- [x] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and have that plan drop the reminder from `install.sh` once it places `settings.json`.
 
 ## Docs to update
 

@@ -51,6 +51,7 @@ The Vim extension's bindings (`vim.normalModeKeyBindings` and the like) are sett
 
 - Carry the Dark+ theme, relative line numbers, and the Vim extension with its keybindings.
 - Carry `markdownlint.configFile` set to `${userHome}/.markdownlint.yaml`, the fallback rules `install.sh` installs. The extension uses a repo's own `.markdownlint.yaml` first. A path into one repo would make the extension fail in every other. The `markdownlint.config` setting is deprecated.
+- Carry `"git.detectWorktrees": true`, so each Claude session's worktree shows as its own row in Source Control. VS Code defaults it to false.
 - Strip absolute paths (`python.defaultInterpreterPath`, terminal profiles naming a specific shell, fonts that exist on one machine), which belong to [Per-machine differences](../TODO.md#ideas).
 - Strip tokens: some extensions store them in `settings.json`, so read [Commit the reference, not the secret](../docs/security.md#commit-the-reference-not-the-secret) before the first commit.
 
@@ -58,13 +59,13 @@ The Vim extension's bindings (`vim.normalModeKeyBindings` and the like) are sett
 
 - [ ] Decide between Settings Sync and the repo, and turn Sync off for settings if the repo wins.
 - [ ] Add `vscode/extensions.txt` and `vscode/install-extensions.sh`.
-- [ ] Add `vscode/settings.json`, stripped of machine paths and tokens, and have `install.sh` place it.
+- [ ] Add `vscode/settings.json`, stripped of machine paths and tokens, and have `install.sh` place it. Drop the `git.detectWorktrees` reminder from `install.sh` in the same commit.
 - [ ] Add `vscode/keybindings.json`, once there are keybindings worth keeping, and have `install.sh` place it.
 
 ## Docs to update
 
 - [ ] `README.md`: the new files, in the file table.
-- [ ] [docs/install.md](../docs/install.md): the VS Code destination and the extensions script.
+- [ ] [docs/install.md](../docs/install.md): the VS Code destination and the extensions script, and drop "Settings to set by hand".
 - [ ] francisco-camargo's notes: replace the VS Code settings part with a link here.
 
 ## Updates to send
