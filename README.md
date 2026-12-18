@@ -66,6 +66,7 @@ Until then, run `./install.sh` again after each edit, or the change never reache
 | `claude/skills/markdown-audit/` | `~/.claude/skills/markdown-audit/` | A [skill](claude/skills/markdown-audit/SKILL.md) that audits a repo's Markdown and how its files fit together |
 | `.markdownlint.yaml` | `~/.markdownlint.yaml` | The Markdown lint rules, for the markdownlint extension in a repo without its own |
 | `vscode/cspell-words.txt` | `~/.cspell-words.txt` | The words the Code Spell Checker extension accepts in every repo |
+| `git/ignore` | `~/.config/git/ignore` | Files Git ignores in every repo, such as Claude's worktrees under `.claude/worktrees/` |
 
 ## Hooks
 

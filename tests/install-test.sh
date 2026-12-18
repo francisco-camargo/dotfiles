@@ -45,6 +45,8 @@ check "an empty home gets the markdownlint rules" \
   cmp -s "$repo/.markdownlint.yaml" "$home/.markdownlint.yaml"
 check "an empty home gets the spelling words" \
   cmp -s "$repo/vscode/cspell-words.txt" "$home/.cspell-words.txt"
+check "an empty home gets the global git ignore rules" \
+  cmp -s "$repo/git/ignore" "$home/.config/git/ignore"
 
 install
 check "a second run backs nothing up" no_backups

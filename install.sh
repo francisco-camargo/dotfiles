@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install this repo's Claude Code config into ~/.claude on the current machine,
-# its markdownlint rules into ~/.markdownlint.yaml, and its personal spelling
-# words into ~/.cspell-words.txt.
+# its markdownlint rules into ~/.markdownlint.yaml, its personal spelling
+# words into ~/.cspell-words.txt, and its global Git ignore rules into
+# ~/.config/git/ignore.
 #
 #   ./install.sh            symlink (falls back to copying if the OS refuses)
 #   ./install.sh --copy     always copy
@@ -187,6 +188,10 @@ place "$repo/.markdownlint.yaml"        "$HOME/.markdownlint.yaml"
 # Words that are right in every repo. cSpell.customDictionaries in VS Code's
 # settings points at this file, and "Add to user dictionary" writes to it.
 place "$repo/vscode/cspell-words.txt"   "$HOME/.cspell-words.txt"
+
+# Ignore rules for every repo on the machine. Git reads this path whenever
+# core.excludesFile is unset, so no gitconfig change is needed.
+place "$repo/git/ignore"                "${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore"
 
 # After the installs, so a backup this run made counts among the newest.
 [ -z "$keep" ] || prune_backups

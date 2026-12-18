@@ -23,13 +23,14 @@ Turning it on takes an administrator; running the install from an elevated shell
 
 ## What the installer does
 
-`install.sh` writes into `~/.claude/`, `~/.markdownlint.yaml`, and `~/.cspell-words.txt`, and needs only `git` and `bash`.
+`install.sh` writes into `~/.claude/`, `~/.markdownlint.yaml`, `~/.cspell-words.txt`, and `~/.config/git/ignore`, and needs only `git` and `bash`.
 A running Claude Code session picks up the new settings; see [when settings changes take effect](#when-settings-changes-take-effect).
 
 `install.sh` symlinks `claude/settings.json`, `claude/CLAUDE.md`, and each skill under `claude/skills/` into `~/.claude/`.
 It also links this repo's `.markdownlint.yaml` to `~/.markdownlint.yaml`, the rules the markdownlint extension uses in a repo without its own.
 And it links `vscode/cspell-words.txt` to `~/.cspell-words.txt`, the words the Code Spell Checker extension accepts in every repo.
-VS Code reads neither file until its user settings point at them:
+It links `git/ignore` to `~/.config/git/ignore`, which Git reads in every repo while `core.excludesFile` is unset; it keeps Claude's worktrees under `.claude/worktrees/` out of each repo's untracked files.
+VS Code reads neither the markdownlint nor the spelling file until its user settings point at them:
 
 ```jsonc
 "markdownlint.configFile": "${userHome}/.markdownlint.yaml",

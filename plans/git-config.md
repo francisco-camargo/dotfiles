@@ -19,9 +19,9 @@ A gitconfig can include another one, which `settings.json` could not:
 ```
 
 The install appends a line instead of replacing a file someone already owns, so the installer has nothing to ask about.
-Two more things fall out of the same mechanism.
-`includeIf "gitdir:~/git/work/"` gives one set of repos its own address without a `hosts/` directory ([per-machine differences](../TODO.md#ideas)).
-And `core.excludesFile` pointing here is what retires the `.gitignore` copied into every repo.
+The same mechanism gives one set of repos its own address: `includeIf "gitdir:~/git/work/"`, with no `hosts/` directory ([per-machine differences](../TODO.md#ideas)).
+
+Global ignore rules need no include: `install.sh` places `git/ignore` at `~/.config/git/ignore`, which Git reads while `core.excludesFile` is unset.
 
 ## Identity and credentials
 
@@ -34,7 +34,7 @@ Read [Commit the reference, not the secret](../docs/security.md#commit-the-refer
 
 - [ ] Write `git/gitconfig` with the settings worth sharing: `init.defaultBranch`, `pull.rebase`, the noreply `user.email`, and any aliases in use.
 - [ ] Have `install.sh` add the `[include]` to `~/.gitconfig` when it is missing, and report it under `--dry-run`.
-- [ ] Add a global excludes file for OS clutter, and point `core.excludesFile` at it.
+- [ ] Move OS clutter, such as `.DS_Store`, into `git/ignore`.
 
 ## Docs to update
 
