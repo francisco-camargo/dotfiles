@@ -16,7 +16,7 @@ Claude Code has its own worktree support: a `--worktree` (`-w`) flag on `claude`
 Before writing any instructions, try them and record here.
 Still to find out:
 
-- How the VS Code extension and the desktop app start a new session in a worktree, compared with the CLI.
+- How the desktop app starts a new session in a worktree, if it comes into use here.
 
 If the built-in support covers starting and cleaning up, the work below is a convention and a landing skill; if not, it is also a script that wraps `git worktree add`.
 
@@ -48,6 +48,12 @@ This machine has no `claude` on `PATH`; the VS Code extension's bundled `claude.
 - A session in a worktree uses the main checkout's project memory, `~/.claude/projects/<main checkout>/memory/`, so what it saves outlives the worktree.
 - Ending a session in an unchanged worktree removes the worktree and its branch without asking.
 - Ending one with uncommitted changes asks whether to keep or remove the worktree, with keep chosen by default. Remove deletes the worktree, its branch, and the changes, and leaves the main checkout untouched.
+
+Tried the same day from the VS Code extension's panel, version 2.1.352:
+
+- The extension has no setting or command for starting a session in a worktree. Asking for one in the first message works: the session calls `EnterWorktree` itself.
+- With VS Code open on a folder that holds several repos, the message has to name the repo, and the session has to `cd` into it first.
+- Closing VS Code asks nothing and leaves the worktree and its branch behind, even with no changes. The worktree stays `locked` by a process that no longer runs, so cleaning up has to clear that lock, once it has checked that the process is gone.
 
 ## Committing in a shared tree
 
@@ -81,9 +87,9 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 - [x] Set `"git.detectWorktrees": true` in this machine's VS Code settings, so each worktree shows in Source Control.
 - [x] Have `install.sh` remind the user to set `git.detectWorktrees` by hand, and list it in `docs/install.md` as a setting this repo does not manage.
 - [x] Make Git ignore `.claude/worktrees/` in every repo: keep a global excludes file at `git/ignore`, and have `install.sh` place it at `~/.config/git/ignore`, which Git reads when `core.excludesFile` is unset.
-- [ ] Try Claude Code's worktree support on this repo, from a session in VS Code: enter a worktree, check it shows as its own row in Source Control, and write the answers into "What to find out first".
+- [x] Try Claude Code's worktree support in a scratch repo, from a session in VS Code: enter a worktree, check it shows as its own row in Source Control, and write the answers into "What to find out first".
 - [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: when to use a worktree, branch naming, the working loop, and the rules under "Committing in a shared tree".
-- [ ] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch.
+- [ ] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch. Have it also find worktrees left by closed sessions, and offer to remove the ones with nothing to lose.
 - [ ] Run two sessions on this repo at once, each on its own plan, and land both.
 - [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and drop the reminder from `install.sh` once that plan places `settings.json`.
 
