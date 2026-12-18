@@ -74,7 +74,7 @@ Making `git add` prompt, as `git commit` does, was considered and dropped: it sh
 
 1. Start: a session gets a worktree on a fresh branch cut from `main`, named for the task.
 2. Work: commit small and often on that branch, under the usual commit rules.
-3. Land: rebase the branch on the latest `main`, run the repo's checks, and fast-forward `main` to it. The branch was never pushed, so rebasing it breaks no rule.
+3. Land: rebase the branch on the latest `main`, run the repo's checks, and fast-forward `main` to it, or open a pull request where GitHub requires one. The branch was never pushed, so rebasing it breaks no rule.
 4. Clean up: remove the worktree and delete the branch.
 
 The [git approval gate](../docs/hooks.md#the-git-approval-gate) asks before the merge, as it does before a commit or a push, so a session's work reaches `main` only with the user's approval.
@@ -99,7 +99,8 @@ The [git approval gate](../docs/hooks.md#the-git-approval-gate) asks before the 
 - [x] Run two sessions on this repo at once, and land both.
 - [x] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and have that plan drop the reminder from `install.sh` once it places `settings.json`.
 - [x] Gate commits, pushes, merges, and pull requests on naming the repo, branch, and worktree.
-- [ ] Copy repo-template's link check fix into each repo that uses `lychee`: francisco-camargo, gb-after-school-program, gb-financial-transactions, gb-flyers, gb-roles-and-responsibilities, and gb-westlake-company-agreement.
+- [x] Have `land-branch` ask GitHub whether `main` needs a pull request, and open one where it does, as in francisco-camargo.
+- [ ] Copy repo-template's link check fix into each repo that still lacks it: gb-after-school-program, gb-financial-transactions, gb-flyers, gb-roles-and-responsibilities, and gb-westlake-company-agreement.
 - [ ] Run `git pull` and `./install.sh` on each other machine. Without the install, the git gate's script is missing there.
 - [ ] On the machine that holds them, fit the weekly-recap, period-recap, fix-line-endings, and teams-recap-notes skills to the commit rules: name the location, and commit by path. fix-line-endings runs `git add --renormalize .`, which stages the whole repo.
 
@@ -115,7 +116,6 @@ None.
 
 ## Open questions
 
-- Whether landing should fast-forward `main` locally or open a pull request. I lean towards local fast-forward for solo repos, since a pull request adds a round trip with no reviewer.
 - Whether to add a Stop hook that runs `git status` after each reply, to list every file a session changed, including changes made through Bash (`perl -pi`, `awk > file`) that no Edit diff shows. With one session, reviewing each commit makes it redundant; with several, nobody watches each one. I lean towards a check in `land-branch` instead: refuse to remove a worktree with uncommitted or untracked files, since that is the point where a stray change would be lost. `ExitWorktree` already refuses that, so `land-branch` may need only to use it.
 - Whether to keep worktrees inside the repo (Claude's default) or beside it, such as `../<repo>.worktrees/<name>/`. I lean towards Claude's default, unless path length bites on Windows.
 
