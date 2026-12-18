@@ -64,6 +64,8 @@
     "vscode",
     "vsdest",
     "winget",
-    "winsymlinks"
+    "winsymlinks",
+    "worktree",
+    "worktrees"
   ]
 }
