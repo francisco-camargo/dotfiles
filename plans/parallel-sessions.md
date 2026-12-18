@@ -13,7 +13,7 @@ A worktree gives each session its own files and index while sharing one `.git`, 
 ## What to find out first
 
 Claude Code has its own worktree support: a `--worktree` (`-w`) flag on `claude`, the `EnterWorktree` and `ExitWorktree` tools, and `isolation: "worktree"` for subagents.
-Before writing any instructions, try them in a scratch repo and record here:
+Before writing any instructions, try them and record here:
 
 - Where the worktree goes (expected: `.claude/worktrees/<name>/` inside the repo) and what branch it makes.
 - Whether Claude adds that directory to an ignore file, or leaves it to show up as untracked.
@@ -32,15 +32,16 @@ Tried in a scratch repo on another machine:
 - VS Code's Source Control view lists a worktree as a child row under its repo, with its own Staged Changes and diff, once `git.detectWorktrees` is true. That setting defaults to false.
 - A worktree under `.claude/worktrees/` shows as untracked in the main checkout, so every repo needs that path ignored.
 
-## Until then
+## Committing in a shared tree
 
 Sessions that share one working tree share one index, so one session's `git commit` takes the files another staged.
-Until each session has its own worktree, and wherever sessions still share a tree:
+A worktree per session fixes that, but a session started in the main checkout still shares it, so these rules hold in every session:
 
-- `git add`, `git rm`, and `git mv` need approval, as `git commit` does, so staging and committing are separate prompts.
 - A session runs `git status` before committing, and stops if files it did not touch are staged.
 - A session commits by path, `git commit -m "..." -- <paths>`, so the commit takes only its own files.
 - A session never unstages or resets what it did not stage.
+
+Making `git add` prompt, as `git commit` does, was considered and dropped: it shows which files a session stages but keeps nothing apart, and costs a second prompt on every commit.
 
 ## The working loop
 
@@ -60,17 +61,14 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 
 ## Steps
 
-- [ ] Try Claude Code's worktree support in a scratch repo and write the answers into "What to find out first".
-- [ ] Gate `git add`, `git rm`, and `git mv` behind approval in `claude/settings.json`: the `permissions.ask` rules, the git gate hook, and the auto mode rule, with cases in `tests/hooks-test.sh`.
-- [ ] Replace "stage, then commit in the next call" in the "Commits" section of `claude/CLAUDE.md` with the rules under "Until then".
-- [ ] Commit by path in the planning and memory-audit skills.
-- [ ] Make Git ignore `.claude/worktrees/` in every repo: keep a global excludes file at `git/ignore`, and have `install.sh` place it at `~/.config/git/ignore`, which Git reads when `core.excludesFile` is unset.
 - [x] Set `"git.detectWorktrees": true` in this machine's VS Code settings, so each worktree shows in Source Control.
 - [x] Have `install.sh` remind the user to set `git.detectWorktrees` by hand, and list it in `docs/install.md` as a setting this repo does not manage.
-- [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it.
-- [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: when to use a worktree, branch naming, and the working loop.
+- [ ] Make Git ignore `.claude/worktrees/` in every repo: keep a global excludes file at `git/ignore`, and have `install.sh` place it at `~/.config/git/ignore`, which Git reads when `core.excludesFile` is unset.
+- [ ] Try Claude Code's worktree support on this repo, from a session in VS Code: enter a worktree, check it shows as its own row in Source Control, and write the answers into "What to find out first".
+- [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: when to use a worktree, branch naming, the working loop, and the rules under "Committing in a shared tree".
 - [ ] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch.
 - [ ] Run two sessions on this repo at once, each on its own plan, and land both.
+- [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and drop the reminder from `install.sh` once that plan places `settings.json`.
 
 ## Docs to update
 
