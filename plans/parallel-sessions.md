@@ -13,15 +13,13 @@ A worktree gives each session its own files and index while sharing one `.git`, 
 ## What to find out first
 
 Claude Code has its own worktree support: a `--worktree` (`-w`) flag on `claude`, the `EnterWorktree` and `ExitWorktree` tools, and `isolation: "worktree"` for subagents.
-Before writing any instructions, try them and record here:
+Before writing any instructions, try them and record here.
+Still to find out:
 
-- Where the worktree goes (expected: `.claude/worktrees/<name>/` inside the repo) and what branch it makes.
-- Whether Claude adds that directory to an ignore file, or leaves it to show up as untracked.
-- What happens to the worktree and branch when the session ends, with and without uncommitted changes.
+- What happens to the worktree and branch when the session ends while still in it; the tool says it asks whether to keep or remove.
 - Whether a `.worktreeinclude` file copies gitignored files, such as `.env` or `.claude/settings.local.json`, into the worktree.
 - Whether a worktree shares the main checkout's project memory and permissions, or starts empty.
-- How the VS Code extension and the desktop app start a session in a worktree, compared with the CLI.
-- Whether pre-commit hooks run in a worktree, since `.git/hooks` lives in the shared git directory.
+- How the VS Code extension and the desktop app start a new session in a worktree, compared with the CLI.
 
 If the built-in support covers starting and cleaning up, the work below is a convention and a landing skill; if not, it is also a script that wraps `git worktree add`.
 
@@ -31,6 +29,16 @@ Tried in a scratch repo on another machine:
 
 - VS Code's Source Control view lists a worktree as a child row under its repo, with its own Staged Changes and diff, once `git.detectWorktrees` is true. That setting defaults to false.
 - A worktree under `.claude/worktrees/` shows as untracked in the main checkout, so every repo needs that path ignored.
+
+Tried on 2026-12-18 in a scratch repo on this machine, by moving a running VS Code session in with `EnterWorktree`:
+
+- The worktree goes in `.claude/worktrees/<name>/`, on a new branch `worktree-<name>`. The repo had no remote, so it branched from local `main`; the `worktree.baseRef` setting defaults to `fresh`, which branches from `origin/<default-branch>`.
+- Claude Code adds nothing to an ignore file. The global `git/ignore` keeps the folder out of the main checkout's changes.
+- `git worktree list` marks the worktree `locked` while a session is in it.
+- The worktree shows as a child row in Source Control, with its own branch, commit box, and changes; the main checkout's row stays clean.
+- Pre-commit hooks run in the worktree, from the shared `.git/hooks`.
+- A session in a worktree refuses git commands aimed at the main checkout, such as `git -C <main> status`. Landing has to leave the worktree before it touches `main`.
+- `ExitWorktree` with `remove` refuses while the branch has uncommitted files or commits not on `main`, and lists them; it deletes them only when told to discard. A clean remove deletes the worktree and its branch, and leaves an empty `.claude/worktrees/`.
 
 ## Committing in a shared tree
 
@@ -83,7 +91,7 @@ None.
 ## Open questions
 
 - Whether landing should fast-forward `main` locally or open a pull request. I lean towards local fast-forward for solo repos, since a pull request adds a round trip with no reviewer.
-- Whether to add a Stop hook that runs `git status` after each reply, to list every file a session changed, including changes made through Bash (`perl -pi`, `awk > file`) that no Edit diff shows. With one session, reviewing each commit makes it redundant; with several, nobody watches each one. I lean towards a check in `land-branch` instead: refuse to remove a worktree with uncommitted or untracked files, since that is the point where a stray change would be lost.
+- Whether to add a Stop hook that runs `git status` after each reply, to list every file a session changed, including changes made through Bash (`perl -pi`, `awk > file`) that no Edit diff shows. With one session, reviewing each commit makes it redundant; with several, nobody watches each one. I lean towards a check in `land-branch` instead: refuse to remove a worktree with uncommitted or untracked files, since that is the point where a stray change would be lost. `ExitWorktree` already refuses that, so `land-branch` may need only to use it.
 - Whether to keep worktrees inside the repo (Claude's default) or beside it, such as `../<repo>.worktrees/<name>/`. I lean towards Claude's default, unless path length bites on Windows.
 
 ## Done when
