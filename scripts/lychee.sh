@@ -9,4 +9,4 @@ set -euo pipefail
 # shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
 
-exec pre-commit run lychee --hook-stage manual --all-files
+exec pre-commit run lychee --hook-stage manual --all-files "$@"
