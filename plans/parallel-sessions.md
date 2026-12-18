@@ -54,6 +54,7 @@ Tried the same day from the VS Code extension's panel, version 2.1.352:
 - The extension has no setting or command for starting a session in a worktree. Asking for one in the first message works: the session calls `EnterWorktree` itself.
 - With VS Code open on a folder that holds several repos, the message has to name the repo, and the session has to `cd` into it first.
 - Closing VS Code asks nothing and leaves the worktree and its branch behind, even with no changes. The worktree stays `locked` by a process that no longer runs, so cleaning up has to clear that lock, once it has checked that the process is gone.
+- Entering a worktree of a repo whose trust dialog has not been accepted brings up a warning with "No" highlighted. Starting Claude Code in that repo once, and accepting the dialog, should stop it.
 
 ## Committing in a shared tree
 
@@ -76,13 +77,14 @@ Making `git add` prompt, as `git commit` does, was considered and dropped: it sh
 3. Land: rebase the branch on the latest `main`, run the repo's checks, and fast-forward `main` to it. The branch was never pushed, so rebasing it breaks no rule.
 4. Clean up: remove the worktree and delete the branch.
 
-Landing goes through the existing commit and push prompts, so nothing reaches `main` without the user's approval.
+The [git approval gate](../docs/hooks.md#the-git-approval-gate) asks before the merge, as it does before a commit or a push, so a session's work reaches `main` only with the user's approval.
 
 ## Known hazards
 
 - **Shared files:** two sessions that both edit `TODO.md` or one plan will conflict at landing. One plan per session keeps most work apart; `TODO.md` edits stay small and rebase cleanly.
 - **Per-worktree setup:** each worktree needs its own `.venv` (`uv sync`) and any other ignored build output.
 - **This repo's install:** `install.sh` run from a worktree would point `~/.claude/` at the worktree's files. Run it only from the main checkout.
+- **Link check:** the `lychee` hook fails on a commit of Markdown from a worktree, unless the repo has repo-template's `scripts/lychee.sh`.
 - **Windows path length:** a worktree nested under `.claude/worktrees/` lengthens every path in it.
 
 ## Steps
@@ -94,8 +96,12 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 - [x] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch. Have it also find worktrees left by closed sessions, and offer to remove the ones with nothing to lose.
 - [x] Set `worktree.baseRef` to `head` in `claude/settings.json`, so a worktree starts from local `main` and has the commits not pushed yet.
 - [x] Add a "Parallel sessions" section to `claude/CLAUDE.md`: every session that changes files in a repo uses a worktree, with branch naming, the working loop, and the rules under "Committing in a shared tree".
-- [ ] Run two sessions on this repo at once, each on its own plan, and land both.
+- [x] Run two sessions on this repo at once, and land both.
 - [x] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and have that plan drop the reminder from `install.sh` once it places `settings.json`.
+- [x] Gate commits, pushes, merges, and pull requests on naming the repo, branch, and worktree.
+- [ ] Copy repo-template's link check fix into each repo that uses `lychee`: francisco-camargo, gb-after-school-program, gb-financial-transactions, gb-flyers, gb-roles-and-responsibilities, and gb-westlake-company-agreement.
+- [ ] Run `git pull` and `./install.sh` on each other machine. Without the install, the git gate's script is missing there.
+- [ ] On the machine that holds them, fit the weekly-recap, period-recap, fix-line-endings, and teams-recap-notes skills to the commit rules: name the location, and commit by path. fix-line-endings runs `git add --renormalize .`, which stages the whole repo.
 
 ## Docs to update
 
