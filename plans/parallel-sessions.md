@@ -17,8 +17,7 @@ Before writing any instructions, try them and record here.
 Still to find out:
 
 - What happens to the worktree and branch when the session ends while still in it; the tool says it asks whether to keep or remove.
-- Whether a `.worktreeinclude` file copies gitignored files, such as `.env` or `.claude/settings.local.json`, into the worktree.
-- Whether a worktree shares the main checkout's project memory and permissions, or starts empty.
+- Whether a session started in a worktree applies the permission rules in the copied `.claude/settings.local.json`, and whether it shares the main checkout's project memory or starts empty. A session moved in with `EnterWorktree` keeps the settings it loaded at launch, so only a fresh session answers this.
 - How the VS Code extension and the desktop app start a new session in a worktree, compared with the CLI.
 
 If the built-in support covers starting and cleaning up, the work below is a convention and a landing skill; if not, it is also a script that wraps `git worktree add`.
@@ -39,6 +38,9 @@ Tried on 2026-12-18 in a scratch repo on this machine, by moving a running VS Co
 - Pre-commit hooks run in the worktree, from the shared `.git/hooks`.
 - A session in a worktree refuses git commands aimed at the main checkout, such as `git -C <main> status`. Landing has to leave the worktree before it touches `main`.
 - `ExitWorktree` with `remove` refuses while the branch has uncommitted files or commits not on `main`, and lists them; it deletes them only when told to discard. A clean remove deletes the worktree and its branch, and leaves an empty `.claude/worktrees/`.
+- A `.worktreeinclude` at the repo root copies the ignored files it lists, such as `.env`, into a new worktree, even when the `.worktreeinclude` itself is uncommitted. The copies are plain files, so an edit in the worktree does not reach the main checkout.
+- `.claude/settings.local.json` is copied into every new worktree, whether `.worktreeinclude` lists it or not.
+- Ignored copies do not stop a remove: `ExitWorktree` deleted a worktree holding them with no prompt.
 
 ## Committing in a shared tree
 
