@@ -39,6 +39,15 @@ repos:
     hooks:
       - id: lychee # Checks that Markdown links point at files and headings that exist
         args: ["--no-progress", "--offline", "--include-fragments", "."]
+        pass_filenames: false
+        stages: [manual] # Run by lychee-worktree
+
+  - repo: local
+    hooks:
+      - id: lychee-worktree # Runs lychee so that it also works in a worktree
+        name: lychee (worktree-safe)
+        entry: scripts/lychee.sh
+        language: script
         files: \.md$
         pass_filenames: false
 

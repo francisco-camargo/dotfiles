@@ -91,6 +91,10 @@ And `.pre-commit-config.yaml` is an ordinary tracked file, so it clones; only th
 The link check is here because a heading rename leaves broken links behind and nothing reports them.
 That is not a security gate, but it is the same shape of problem: a change that quietly invalidates something elsewhere in the repo.
 
+`scripts/lychee.sh` runs the link check, because in a worktree `git commit` sets `GIT_DIR`, and the lychee hook then looks for its own version and folder in this repo.
+The wrapper clears Git's variables first; `tests/lychee-test.sh` checks that, so run it after changing either.
+To run the link check alone, use `pre-commit run lychee-worktree --all-files`.
+
 The cost is paid once per machine rather than once per repo, and it is larger than it looks.
 The first hook run builds cached environments under `~/.cache/pre-commit` that run to hundreds of megabytes, most of it toolchains such as the Go one `gitleaks` is built with.
 `pre-commit clean` empties it.
