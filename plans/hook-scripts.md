@@ -20,7 +20,8 @@ A merger written in awk would fail quietly on a nested key, which is the failure
 
 ## Steps
 
-- [ ] Move each gate's body into a script under `claude/hooks/`, have `settings.json` call it, and have `install.sh` place `claude/hooks/`.
+- [x] Have `install.sh` place `claude/hooks/`, with the commit location gate as its first script.
+- [ ] Move each other gate's body into a script under `claude/hooks/`, and have `settings.json` call it.
 - [ ] Point `tests/hooks-test.sh` at the scripts.
 - [ ] Write the project-level route as a snippet a repo can commit.
 
@@ -28,7 +29,7 @@ A merger written in awk would fail quietly on a nested key, which is the failure
 
 - [ ] [docs/hooks.md](../docs/hooks.md): the gates live in scripts; revise the rules about JSON escaping.
 - [ ] [docs/install.md](../docs/install.md#installsh-and-an-existing-settingsjson): point a person with their own settings at the scripts and the project-level route.
-- [ ] `README.md`: add `claude/hooks/` to the file table.
+- [x] `README.md`: add `claude/hooks/` to the file table.
 - [ ] repo-template's `plans/missing-files.md`: its `.claude/settings.json` step links here; point it at the snippet once this plan is deleted.
 
 ## Updates to send

@@ -41,6 +41,8 @@ check "--help prints the whole header" help_ends_with_backups
 fresh_home
 install
 check "an empty home gets every file" same_as_repo
+check "an empty home gets the hook scripts" \
+  cmp -s "$repo/claude/hooks/commit-location.sh" "$home/.claude/hooks/commit-location.sh"
 check "an empty home gets the markdownlint rules" \
   cmp -s "$repo/.markdownlint.yaml" "$home/.markdownlint.yaml"
 check "an empty home gets the spelling words" \

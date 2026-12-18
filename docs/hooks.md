@@ -58,6 +58,37 @@ It has three layers, because the first two have gaps:
 
 To tighten it from "prompt me" to "never, I'll run git myself", move the entries from `permissions.ask` to `permissions.deny`.
 
+## The commit location gate
+
+With several repos and worktrees open, the approval prompt for a commit does not say which one it lands in.
+This gate refuses `git commit` and `git push` unless the call's description, which the prompt shows, has these lines:
+
+```text
+Repo: dotfiles
+Branch: worktree-fix-links
+Worktree: fix-links
+```
+
+Outside a worktree, the last line reads `Worktree: main checkout`.
+The gate asks git for the real values, so it refuses a wrong location as well as a missing one.
+The refusal gives the right lines, and Claude runs the command again with them.
+
+It puts the location in the description because VS Code's prompt does not show a hook's own message.
+
+### It follows folder changes
+
+A commit lands where the command has moved to, so the gate follows `cd` and `git -C` through the command.
+Where it cannot tell, it refuses and asks for the earlier steps to run in their own call: a `cd` to a variable, a branch switch before the commit, commits in two places, or git run inside `bash -c`.
+
+For a push, the lines name the branch checked out there; a command that pushes another branch names it itself.
+
+### It lives in a script
+
+The logic is too long for a string in JSON, so `settings.json` calls `claude/hooks/commit-location.sh`, which `install.sh` places at `~/.claude/hooks/`.
+It needs only `bash`, `git`, and `grep`.
+If the script is missing, this gate does nothing and the git approval gate still asks.
+Run `tests/commit-location-test.sh` after changing it.
+
 ## The sed gate
 
 This gate denies `sed` edits outright.

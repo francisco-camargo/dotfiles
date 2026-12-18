@@ -30,6 +30,17 @@
         "hooks": [
           {
             "type": "command",
+            "command": "bash ~/.claude/hooks/commit-location.sh",
+            "timeout": 10,
+            "statusMessage": "Checking that the commit names its repo"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
             "command": "sed -n 's/.*\"command\"[[:space:]]*:[[:space:]]*\"//p' | sed 's/\"[,}].*$//' | sed -E 's/git[^;&|]{0,60}commit.*$//' | grep -Eq '(^|[\\]n|[;&|( ])sed +[^;&|]*(-[-a-zA-Z.]*i[ .=]|-[-a-zA-Z.]*i$|--in-place|[^[:alnum:]]s[/#@,|])' && printf '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"No editing with sed. An unescaped regex character silently mangles the wrong lines and -i leaves no undo. Use the Edit tool for a known string, or write a short script that you can read back before it runs. Reading with sed -n is still allowed.\"}}'; exit 0",
             "if": "Bash(sed *)",
             "timeout": 10,

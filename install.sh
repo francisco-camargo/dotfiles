@@ -175,6 +175,7 @@ say "installing from $repo into $dest"
 
 place "$repo/claude/settings.json"      "$dest/settings.json"
 place "$repo/claude/CLAUDE.md"          "$dest/CLAUDE.md"
+place "$repo/claude/hooks"              "$dest/hooks"
 place "$repo/claude/skills/md-to-pdf"   "$dest/skills/md-to-pdf"
 place "$repo/claude/skills/repo-template-check" "$dest/skills/repo-template-check"
 place "$repo/claude/skills/memory-audit" "$dest/skills/memory-audit"
