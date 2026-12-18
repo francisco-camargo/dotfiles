@@ -65,7 +65,8 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 - [ ] Replace "stage, then commit in the next call" in the "Commits" section of `claude/CLAUDE.md` with the rules under "Until then".
 - [ ] Commit by path in the planning and memory-audit skills.
 - [ ] Make Git ignore `.claude/worktrees/` in every repo: keep a global excludes file at `git/ignore`, and have `install.sh` place it at `~/.config/git/ignore`, which Git reads when `core.excludesFile` is unset.
-- [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over.
+- [x] Set `"git.detectWorktrees": true` in this machine's VS Code settings, so each worktree shows in Source Control.
+- [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it.
 - [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: when to use a worktree, branch naming, and the working loop.
 - [ ] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch.
 - [ ] Run two sessions on this repo at once, each on its own plan, and land both.
@@ -88,4 +89,4 @@ None.
 
 ## Done when
 
-Two sessions worked on this repo at once, each in its own worktree, and both landed on `main` with no stray files, worktrees, or branches left: `git worktree list` shows only the main checkout and `git branch` shows only `main`.
+Two sessions worked on this repo at once, each in its own worktree that showed as its own row in VS Code's Source Control view, and both landed on `main` with no stray files, worktrees, or branches left: `git worktree list` shows only the main checkout and `git branch` shows only `main`.
