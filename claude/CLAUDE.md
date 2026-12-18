@@ -149,6 +149,15 @@ Stage the change, then run `git commit` in the same turn.
 Stage in one tool call and commit in the next, never in one command: the user inspects the staged change while the commit prompt waits.
 Do not stop to ask first, and do not print the diff: the staged change is there to read, and the user accepts or refuses the commit at the permission prompt on `git commit`.
 
+Before every commit, name where it lands, so the user can find its row in VS Code's Source Control.
+Say it in a message right before the `git commit` call, and again in that call's description:
+
+- **Repo:** the repo's folder name.
+- **Worktree:** the worktree's name, or "main checkout" when not in one.
+- **Branch:** the branch the commit goes on.
+
+Name all three the same way when asking in a message for approval to commit, land, or push.
+
 When a change splits into several commits, lay the whole split out first: every subject, and what goes in each.
 The user approves the plan once; after that, stage each piece and put its commit to the prompt in turn.
 
