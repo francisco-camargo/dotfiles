@@ -73,7 +73,9 @@ Outside a worktree, the last line reads `# Worktree: main checkout`.
 The gate asks git for the real values, so it refuses a wrong location as well as a missing one.
 The refusal gives the right lines, and Claude runs the command again with them.
 
-The location goes in the command because of what VS Code's prompt shows: it leaves out a hook's own message, and runs the lines of a description together, but keeps the command's lines apart.
+The location goes in the command because VS Code's prompt always shows that, with its lines kept apart.
+The prompt runs the lines of a description together.
+It shows a hook's own message on some prompts, but left it out on commits that a `permissions.ask` rule also matched.
 
 ### It follows folder changes
 
