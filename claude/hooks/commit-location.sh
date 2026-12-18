@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# PreToolUse gate: refuse `git commit` and `git push` unless the call's
-# description says where it runs, in lines the approval prompt shows:
+# PreToolUse gate: refuse `git commit` and `git push` unless the command opens
+# with comment lines saying where it runs, which the approval prompt shows:
 #
-#   Repo: <folder of the main checkout>
-#   Branch: <branch>
-#   Worktree: <name, or "main checkout">
+#   # Repo: <folder of the main checkout>
+#   # Branch: <branch>
+#   # Worktree: <name, or "main checkout">
 #
 # It asks git for the real values, so a wrong location is refused too. Where
 # it cannot tell which folder the command runs in, it refuses and says why.
@@ -150,16 +150,12 @@ fi
 branch="$(git -C "$target" symbolic-ref --short -q HEAD)" ||
   branch="detached at $(git -C "$target" rev-parse --short HEAD)"
 
-want="Repo: $repo
-Branch: $branch
-Worktree: $worktree"
+want="# Repo: $repo
+# Branch: $branch
+# Worktree: $worktree"
 
-description=$'\n'"$(field description)"$'\n'
-description="${description//$'\r'/}"
-while IFS= read -r line; do
-  case "$description" in
-    *$'\n'"$line"$'\n'*) ;;
-    *) deny "The user must see where this lands before approving it. Run the same command again, with these lines, exactly as written, at the end of its description:
+case "${command//$'\r'/}" in
+  "$want"$'\n'*) ;;
+  *) deny "The user must see where this lands before approving it. Run the same command again with these lines, exactly as written, at the top of the command:
 $want" ;;
-  esac
-done <<< "$want"
+esac

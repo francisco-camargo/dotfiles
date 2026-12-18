@@ -31,7 +31,7 @@ a="$tmp/alpha"
 b="$tmp/beta two"
 wt="$a/.claude/worktrees/wt"
 
-at() { printf 'Commit it\nRepo: %s\nBranch: %s\nWorktree: %s' "$1" "$2" "$3"; }
+at() { printf '# Repo: %s\n# Branch: %s\n# Worktree: %s' "$1" "$2" "$3"; }
 at_a="$(at alpha main 'main checkout')"
 at_wt="$(at alpha topic wt)"
 at_b="$(at 'beta two' "detached at $(git -C "$b" rev-parse --short HEAD)" 'main checkout')"
@@ -44,11 +44,12 @@ json() {
   printf '%s' "$s"
 }
 
+# The last argument is the location lines to put on top, or empty for none.
 out=""
 expect() {
-  local want="$1" name="$2" dir="$3" cmd="$4" desc="$5" got=allow
+  local want="$1" name="$2" dir="$3" cmd="${5:+$5$'\n'}$4" got=allow
   out="$(printf '{"session_id":"t","cwd":"%s","tool_name":"Bash","tool_input":{"command":"%s","description":"%s"}}' \
-    "$(json "$dir")" "$(json "$cmd")" "$(json "$desc")" | bash "$hook")"
+    "$(json "$dir")" "$(json "$cmd")" "Do it" | bash "$hook")"
   case "$out" in *'"deny"'*) got=deny ;; esac
   if [ "$got" = "$want" ]; then
     printf 'ok    %s\n' "$name"
@@ -64,17 +65,19 @@ expect allow 'detached head, named'             "$b"  'git commit -m x' "$at_b"
 expect allow 'a subfolder is still the repo'    "$a/sub" 'git commit -m x' "$at_a"
 expect allow 'push, named'                      "$a"  'git push' "$at_a"
 
-expect deny  'no location'                      "$a"  'git commit -m x' 'Commit it'
+expect deny  'no location'                      "$a"  'git commit -m x' ''
 case "$out" in
-  *'Repo: alpha\nBranch: main\nWorktree: main checkout'*) echo 'ok      ...and the refusal gives the right one' ;;
+  *'# Repo: alpha\n# Branch: main\n# Worktree: main checkout'*) echo 'ok      ...and the refusal gives the right one' ;;
   *) printf 'FAIL    ...and the refusal gives the right one: %s\n' "$out"; failed=1 ;;
 esac
-expect deny  'push with no location'            "$a"  'git push' 'Push it'
+expect deny  'push with no location'            "$a"  'git push' ''
 expect deny  'wrong repo'                       "$a"  'git commit -m x' "$(at beta main 'main checkout')"
 expect deny  'wrong branch'                     "$a"  'git commit -m x' "$(at alpha topic 'main checkout')"
 expect deny  'main checkout named in a worktree' "$wt" 'git commit -m x' "$(at alpha topic 'main checkout')"
-expect deny  'location all on one line'         "$a"  'git commit -m x' 'Repo: alpha Branch: main Worktree: main checkout'
-expect deny  'location only in the message'     "$a"  "git commit -m '$at_a'" 'Commit it'
+expect deny  'location all on one line'         "$a"  'git commit -m x' '# Repo: alpha Branch: main Worktree: main checkout'
+expect deny  'location only in the message'     "$a"  "git commit -m '$at_a'" ''
+expect deny  'location below the commit'        "$a"  "git commit -m x"$'\n'"$at_a" ''
+expect deny  'lines out of order'               "$a"  'git commit -m x' $'# Branch: main\n# Repo: alpha\n# Worktree: main checkout'
 
 expect allow 'cd, then commit, named'           "$a"  'cd "../beta two" && git commit -m x' "$at_b"
 expect deny  'cd, then commit, old location'    "$a"  'cd "../beta two" && git commit -m x' "$at_a"
@@ -95,9 +98,9 @@ expect deny  'two commits in two places'        "$a"  'git commit -m x && cd "..
 expect deny  'commit inside bash -c'            "$a"  "bash -c 'git commit -m x'" "$at_a"
 expect deny  'GIT_DIR set'                      "$a"  'GIT_DIR=../x/.git git commit -m x' "$at_a"
 
-expect allow 'git status'                       "$a"  'git status' 'Show status'
-expect allow 'git log about commits'            "$a"  'git log --grep commit' 'Find commits'
-expect allow 'a search for the words'           "$a"  "grep -rn 'git commit' docs" 'Search docs'
-expect allow 'a folder with no repo'            "$tmp/plain" 'git commit -m x' 'Commit it'
+expect allow 'git status'                       "$a"  'git status' ''
+expect allow 'git log about commits'            "$a"  'git log --grep commit' ''
+expect allow 'a search for the words'           "$a"  "grep -rn 'git commit' docs" ''
+expect allow 'a folder with no repo'            "$tmp/plain" 'git commit -m x' ''
 
 exit "$failed"

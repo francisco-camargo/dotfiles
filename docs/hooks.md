@@ -61,19 +61,19 @@ To tighten it from "prompt me" to "never, I'll run git myself", move the entries
 ## The commit location gate
 
 With several repos and worktrees open, the approval prompt for a commit does not say which one it lands in.
-This gate refuses `git commit` and `git push` unless the call's description, which the prompt shows, has these lines:
+This gate refuses `git commit` and `git push` unless the command opens with comment lines like these:
 
-```text
-Repo: dotfiles
-Branch: worktree-fix-links
-Worktree: fix-links
+```sh
+# Repo: dotfiles
+# Branch: worktree-fix-links
+# Worktree: fix-links
 ```
 
-Outside a worktree, the last line reads `Worktree: main checkout`.
+Outside a worktree, the last line reads `# Worktree: main checkout`.
 The gate asks git for the real values, so it refuses a wrong location as well as a missing one.
 The refusal gives the right lines, and Claude runs the command again with them.
 
-It puts the location in the description because VS Code's prompt does not show a hook's own message.
+The location goes in the command because of what VS Code's prompt shows: it leaves out a hook's own message, and runs the lines of a description together, but keeps the command's lines apart.
 
 ### It follows folder changes
 

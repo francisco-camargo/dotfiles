@@ -150,16 +150,16 @@ Stage in one tool call and commit in the next, never in one command: the user in
 Do not stop to ask first, and do not print the diff: the staged change is there to read, and the user accepts or refuses the commit at the permission prompt on `git commit`.
 
 Before every commit, name where it lands, so the user can find its row in VS Code's Source Control.
-End the description of every `git commit` and `git push` call with these lines, in this order:
+Open every `git commit` and `git push` command with these comment lines, in this order:
 
-```text
-Repo: <folder of the main checkout>
-Branch: <branch>
-Worktree: <its folder name, or "main checkout">
+```sh
+# Repo: <folder of the main checkout>
+# Branch: <branch>
+# Worktree: <its folder name, or "main checkout">
 ```
 
 A hook refuses the call when a line is missing or wrong, and gives the right ones.
-Put the same lines in the message right before the call, and in any message that asks for approval to commit, land, or push.
+Put the same three facts, a line each, in the message right before the call, and in any message that asks for approval to commit, land, or push.
 
 When a change splits into several commits, lay the whole split out first: every subject, and what goes in each.
 The user approves the plan once; after that, stage each piece and put its commit to the prompt in turn.
