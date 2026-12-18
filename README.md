@@ -64,6 +64,7 @@ Until then, run `./install.sh` again after each edit, or the change never reache
 | `claude/skills/memory-audit/` | `~/.claude/skills/memory-audit/` | A [skill](claude/skills/memory-audit/SKILL.md) that moves Claude's per-project memories into visible files |
 | `claude/skills/planning/` | `~/.claude/skills/planning/` | A [skill](claude/skills/planning/SKILL.md) that writes plans in `plans/` and keeps `TODO.md` in step |
 | `claude/skills/markdown-audit/` | `~/.claude/skills/markdown-audit/` | A [skill](claude/skills/markdown-audit/SKILL.md) that audits a repo's Markdown and how its files fit together |
+| `claude/skills/land-branch/` | `~/.claude/skills/land-branch/` | A [skill](claude/skills/land-branch/SKILL.md) that lands a session's worktree branch on `main` and cleans up after it |
 | `.markdownlint.yaml` | `~/.markdownlint.yaml` | The Markdown lint rules, for the markdownlint extension in a repo without its own |
 | `vscode/cspell-words.txt` | `~/.cspell-words.txt` | The words the Code Spell Checker extension accepts in every repo |
 | `git/ignore` | `~/.config/git/ignore` | Files Git ignores in every repo, such as Claude's worktrees under `.claude/worktrees/` |
@@ -88,6 +89,7 @@ Ask Claude for the task, and it runs the skill:
 - **[memory-audit](claude/skills/memory-audit/SKILL.md)** finds Claude Code's per-project memories and, once you approve, moves each into a file you can see.
 - **[planning](claude/skills/planning/SKILL.md)** writes a plan for a piece of work in `plans/`, with steps ticked off as commits land, and keeps `TODO.md` a short, ordered list that links to the plans.
 - **[markdown-audit](claude/skills/markdown-audit/SKILL.md)** checks a repo's Markdown against its pre-commit hooks and the writing rules in its `CLAUDE.md` files, judges whether the README says what the repo is and why it matters and whether each file serves one reader, and, once you approve, fixes what it finds in small commits.
+- **[land-branch](claude/skills/land-branch/SKILL.md)** brings the branch a Claude session made in its own worktree onto `main`, removes the worktree, and finds worktrees that closed sessions left behind.
 
 ### Skill scope, and duplicates
 

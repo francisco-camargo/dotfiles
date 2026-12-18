@@ -64,6 +64,9 @@ A worktree per session fixes that, but a session started in the main checkout st
 - A session commits by path, `git commit -m "..." -- <paths>`, so the commit takes only its own files.
 - A session never unstages or resets what it did not stage.
 
+Committing by path has one catch on Windows: it drops the executable flag from a new script staged with `git add --chmod=+x`.
+Commit such a script without paths, after `git status` shows that nothing else is staged.
+
 Making `git add` prompt, as `git commit` does, was considered and dropped: it shows which files a session stages but keeps nothing apart, and costs a second prompt on every commit.
 
 ## The working loop
@@ -88,14 +91,15 @@ Landing goes through the existing commit and push prompts, so nothing reaches `m
 - [x] Have `install.sh` remind the user to set `git.detectWorktrees` by hand, and list it in `docs/install.md` as a setting this repo does not manage.
 - [x] Make Git ignore `.claude/worktrees/` in every repo: keep a global excludes file at `git/ignore`, and have `install.sh` place it at `~/.config/git/ignore`, which Git reads when `core.excludesFile` is unset.
 - [x] Try Claude Code's worktree support in a scratch repo, from a session in VS Code: enter a worktree, check it shows as its own row in Source Control, and write the answers into "What to find out first".
-- [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: when to use a worktree, branch naming, the working loop, and the rules under "Committing in a shared tree".
-- [ ] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch. Have it also find worktrees left by closed sessions, and offer to remove the ones with nothing to lose.
+- [x] Write a `land-branch` skill: rebase the session branch on `main`, run the checks, fast-forward `main`, then remove the worktree and branch. Have it also find worktrees left by closed sessions, and offer to remove the ones with nothing to lose.
+- [ ] Set `worktree.baseRef` to `head` in `claude/settings.json`, so a worktree starts from local `main` and has the commits not pushed yet.
+- [ ] Add a "Parallel sessions" section to `claude/CLAUDE.md`: every session that changes files in a repo uses a worktree, with branch naming, the working loop, and the rules under "Committing in a shared tree".
 - [ ] Run two sessions on this repo at once, each on its own plan, and land both.
 - [ ] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and drop the reminder from `install.sh` once that plan places `settings.json`.
 
 ## Docs to update
 
-- [ ] `README.md`: add the skill to "What's here" and "Skills".
+- [x] `README.md`: add the skill to "What's here" and "Skills".
 - [ ] `docs/standing-instructions.md`: mention the "Parallel sessions" section if it lists the file's sections.
 - [ ] `TODO.md`: drop this plan's line once done.
 

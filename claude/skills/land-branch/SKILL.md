@@ -1,0 +1,75 @@
+---
+name: land-branch
+description: Land a Claude session's worktree branch on the main checkout's branch (rebase, run the checks, fast-forward), then remove the worktree and branch, and find worktrees that closed sessions left behind. Use when asked to land, merge, or finish a session's work or worktree, or to list or clean up worktrees.
+---
+
+# Land a session's branch
+
+Each session works in its own worktree, under `.claude/worktrees/<name>/`, on its own branch.
+This skill brings that branch onto `main` in the main checkout and cleans up after it.
+Where the main checkout's branch has another name, use that name for `main` below.
+
+Landing changes `main`, and no permission prompt covers it.
+Land when the user asks for it; otherwise say what would land and ask first.
+
+Never pass `--force` or `-D`, and never discard changes: the plain commands refuse to delete work, and that refusal is the safeguard.
+
+## 1. See what is there
+
+```sh
+~/.claude/skills/land-branch/scripts/list.sh [repo-dir]
+```
+
+It prints each worktree's state, branch, and path, and changes nothing.
+To clean up only, go to [step 5](#5-offer-to-clear-leftovers).
+
+## 2. Get the branch ready
+
+In the worktree:
+
+1. Run `git status`. Commit what belongs to the work, and ask about anything else. Landing needs a clean tree.
+2. Run `git branch -r --list '*/<branch>'`. If it prints anything, the branch was pushed: do not rebase it, and ask the user how to land it.
+3. Run `git rebase main`. On a conflict you can settle from both sides' intent, settle it and say how. Otherwise run `git rebase --abort` and ask.
+4. Run the repo's checks, the ones its `CLAUDE.md`, README, or `tests/` names. If one fails, fix it here and commit; nothing lands until they pass.
+
+## 3. Land it
+
+1. Show the user `git log --oneline main..HEAD`, and ask if they have not already said to land.
+2. Leave the worktree with `ExitWorktree` and `action: "keep"`. A session inside a worktree cannot run git in the main checkout. Use keep, since remove would delete the branch before it lands.
+3. In the main checkout, check that `git branch --show-current` prints `main`.
+4. Run `git merge --ff-only <branch>`.
+
+If the merge says it cannot fast-forward, another session landed first: go back to step 2 with `EnterWorktree` and the worktree's `path`.
+If it says local changes would be overwritten, the main checkout has uncommitted edits to the same files: leave them alone and tell the user.
+
+If `ExitWorktree` reports no worktree session, the session started inside the worktree and cannot leave it.
+Ask the user to run this skill from a session in the main checkout, naming the branch.
+
+## 4. Clean up
+
+In the main checkout:
+
+```sh
+git worktree remove .claude/worktrees/<name>
+git branch -d <branch>
+```
+
+If either refuses, stop and report why.
+
+Do not push; say how many commits `main` is ahead, and leave pushing to the user.
+
+## 5. Offer to clear leftovers
+
+Closing VS Code leaves a session's worktree behind, along with a lock naming a process that has ended.
+Run `list.sh` again and act on each state:
+
+- **`leftover`:** nothing would be lost. Name these and offer to remove them. Once the user agrees, run `git worktree unlock <path>` if the note says "stale lock", then the commands in step 4.
+- **`work`:** name the branch and what it holds, and ask whether to land it or leave it. Never remove it.
+- **`in-use`:** another session is working there. Leave it alone.
+- **`check`:** look at it and report what you find.
+
+A session closed and due to be resumed can look like a `leftover`, so ask even when nothing would be lost.
+
+## 6. Report
+
+Say which commits landed, which checks ran and how they came out, and which worktrees remain.
