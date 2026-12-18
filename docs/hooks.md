@@ -52,7 +52,7 @@ The git gate already shows the whole command for approval.
 This gate requires your approval before Claude runs `git commit` or `git push`.
 It has three layers, because the first two have gaps:
 
-1. **`hooks.PreToolUse`**: a sed+grep command that reads the command out of the tool payload and forces an approval prompt when it matches `git[^;&|]{0,60}(commit|push)`. It catches forms the permission rules below miss: an option before the subcommand, as in `git -C /repo commit`, and git run inside another shell, as in `bash -c 'git commit'`.
+1. **`hooks.PreToolUse`**: a sed+grep command that reads the command out of the tool payload and forces an approval prompt when `commit` or `push` follows `git` as a word of its own, so a file named `commit-location.sh` does not count. It catches forms the permission rules below miss: an option before the subcommand, as in `git -C /repo commit`, and git run inside another shell, as in `bash -c 'git commit'`.
 2. **`permissions.ask`**: rules for `Bash(git commit:*)`, `Bash(git push:*)` and the PowerShell equivalents. Claude Code checks them against each part of a chained command, so they catch `cd /repo && git commit`. `ask` rules beat `allow` rules, so a project cannot grant itself permission later.
 3. **`autoMode.soft_deny`**: stops auto mode's classifier from approving a commit itself, and spells out that "save this" or "version this" is not authorization.
 

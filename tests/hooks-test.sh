@@ -41,6 +41,7 @@ payload() {
   c="${c//\\/\\\\}"
   c="${c//\"/\\\"}"
   c="${c//$'\n'/\\n}"
+  c="${c//$'\t'/\\t}"
   printf '{"session_id":"t","tool_name":"Bash","tool_input":{"command":"%s","description":"%s"}}' \
     "$c" "${2:-Read the files, then the functions}"
 }
@@ -70,7 +71,15 @@ expect ask   'git commit'                 "$git_gate" 'git commit -m x'
 expect ask   'git push on a later line'   "$git_gate" $'cd repo\ngit push'
 expect ask   'git -C repo commit'         "$git_gate" 'git -C repo commit -m x'
 expect ask   'git commit inside bash -c'  "$git_gate" "bash -c 'git commit -m x'"
+expect ask   'git commit alone'           "$git_gate" 'git commit'
+expect ask   'git commit, then ;'         "$git_gate" 'git commit; ls'
+expect ask   'git commit over two lines'  "$git_gate" $'git -C repo \\\ncommit -m x'
+expect ask   'git commit after a tab'     "$git_gate" $'git\tcommit -m x'
+expect ask   'git commit below a comment' "$git_gate" $'# Repo: r\ngit commit -m x'
 expect allow 'git status'                 "$git_gate" 'git status'
+expect allow 'a file named commit-...'    "$git_gate" 'git add -- claude/hooks/commit-location.sh'
+expect allow 'a top file named commit-x'  "$git_gate" 'git add -- commit-x.sh'
+expect allow 'a folder named push'        "$git_gate" 'git add -- src/push/a.sh'
 
 expect deny  'sed -i'                     "$sed_gate" "sed -i 's/a/b/' f"
 expect deny  'sed -i after &&'            "$sed_gate" "cd x && sed -i 's/a/b/' f"
