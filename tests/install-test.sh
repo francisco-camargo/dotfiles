@@ -53,6 +53,18 @@ check "an empty home gets the global git ignore rules" \
 install
 check "a second run backs nothing up" no_backups
 
+# A worktree goes away once its branch lands, and would take the install along.
+git clone -q "$repo" "$tmp/clone"
+cp "$repo/install.sh" "$tmp/clone/install.sh"
+git -C "$tmp/clone" worktree add -q "$tmp/wt" 2>/dev/null
+cp "$repo/install.sh" "$tmp/wt/install.sh"
+fresh_home
+refuses_worktree() {
+  ! (unset CLAUDE_HOME; HOME="$home" "$tmp/wt/install.sh" --copy </dev/null >"$tmp/out" 2>&1) &&
+    grep -qF "run it from $(git -C "$tmp/clone" rev-parse --show-toplevel)" "$tmp/out" && [ ! -e "$home/.claude/settings.json" ]
+}
+check "an install from a worktree is refused" refuses_worktree
+
 fresh_home
 echo "my own instructions" >"$home/.claude/CLAUDE.md"
 install || true

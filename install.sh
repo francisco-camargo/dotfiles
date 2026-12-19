@@ -44,6 +44,14 @@ while [ $# -gt 0 ]; do
 done
 
 say() { printf '%s\n' "$*"; }
+
+# A worktree is deleted once its branch lands, and links into it would break.
+# The tests set CLAUDE_HOME, so they can run from one.
+git_dirs="$(git -C "$repo" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null || true)"
+if [ -z "${CLAUDE_HOME:-}" ] && [ "${git_dirs%%$'\n'*}" != "${git_dirs##*$'\n'}" ]; then
+  echo "$repo is a git worktree; run it from $(dirname "${git_dirs##*$'\n'}")" >&2
+  exit 1
+fi
 run() { if [ "$dry" -eq 1 ]; then say "  would: $*"; else "$@"; fi; }
 
 # Move anything already at the destination out of the way. A link that points

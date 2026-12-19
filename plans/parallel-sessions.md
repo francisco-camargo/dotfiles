@@ -83,7 +83,7 @@ The [git approval gate](../docs/hooks.md#the-git-approval-gate) asks before the 
 
 - **Shared files:** two sessions that both edit `TODO.md` or one plan will conflict at landing. One plan per session keeps most work apart; `TODO.md` edits stay small and rebase cleanly.
 - **Per-worktree setup:** each worktree needs its own `.venv` (`uv sync`) and any other ignored build output.
-- **This repo's install:** `install.sh` run from a worktree would point `~/.claude/` at the worktree's files. Run it only from the main checkout.
+- **This repo's install:** `install.sh` run from a worktree would point `~/.claude/` at the worktree's files, so it refuses. Run it from the main checkout.
 - **Link check:** the `lychee` hook fails on a commit of Markdown from a worktree, unless the repo has repo-template's `scripts/lychee.sh`.
 - **Windows path length:** a worktree nested under `.claude/worktrees/` lengthens every path in it.
 
