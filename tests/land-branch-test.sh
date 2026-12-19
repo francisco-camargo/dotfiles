@@ -57,7 +57,7 @@ expect() {
   fi
 }
 
-expect 'the main checkout comes first'       '^main checkout +main '
+expect "the repo's own folder comes first"   '^repo +main '
 expect 'a clean, landed branch is leftover'  '^leftover +clean +\[\]'
 expect 'an untracked file is work'           '^work +untracked +\[1 uncommitted\]'
 expect 'a commit main lacks is work'         '^work +ahead +\[1 not on main\]'

@@ -1,13 +1,13 @@
 ---
 name: land-branch
-description: Land a Claude session's worktree branch on the main checkout's branch (rebase, run the checks, then fast-forward, or open a pull request where GitHub requires one), then remove the worktree and branch, and find worktrees that closed sessions left behind. Use when asked to land, merge, or finish a session's work or worktree, or to list or clean up worktrees.
+description: Land a Claude session's worktree branch on the branch the repo's own folder has checked out (rebase, run the checks, then fast-forward, or open a pull request where GitHub requires one), then remove the worktree and branch, and find worktrees that closed sessions left behind. Use when asked to land, merge, or finish a session's work or worktree, or to list or clean up worktrees.
 ---
 
 # Land a session's branch
 
 Each session works in its own worktree, under `.claude/worktrees/<name>/`, on its own branch.
-This skill brings that branch onto `main` in the main checkout and cleans up after it.
-Where the main checkout's branch has another name, use that name for `main` below.
+This skill brings that branch onto `main` in the repo's own folder, the one that holds `.claude/worktrees/`, and cleans up after it.
+Where the branch there has another name, use that name for `main` below.
 
 Landing changes `main`.
 Land when the user asks for it; otherwise say what would land and ask first.
@@ -54,29 +54,29 @@ Leave the local `main` alone until the pull request merges: GitHub refuses a pus
 2. Show the user `git log --oneline origin/main..HEAD`, and ask if they have not already said to land.
 3. Run `git push -u origin <branch>`, then `gh pr create --base main`. Open each command with the location lines the global `CLAUDE.md` asks for.
 4. Give the user the link. Ask them to merge with "Create a merge commit": a squash or a rebase gives the commits other hashes, so `git branch -d` can no longer tell whether `main` has the work. It then refuses, or, while `origin/<branch>` still exists, warns and deletes the branch.
-5. Once they have merged, leave the worktree with `ExitWorktree` and `action: "keep"`, run `git pull --ff-only` in the main checkout, and go to step 4.
+5. Once they have merged, leave the worktree with `ExitWorktree` and `action: "keep"`, run `git pull --ff-only` in the repo's own folder, and go to step 4.
 
 Until then, the worktree stays, and `list.sh` shows it as `work`.
 
 ### Land by local merge
 
 1. Show the user `git log --oneline main..HEAD`, and ask if they have not already said to land.
-2. Leave the worktree with `ExitWorktree` and `action: "keep"`. A session inside a worktree cannot run git in the main checkout. Use keep, since remove would delete the branch before it lands.
-3. In the main checkout, check that `git branch --show-current` prints `main`.
-4. Run `git merge --ff-only <branch>`, opening the command with the location lines the global `CLAUDE.md` asks for. They name the main checkout, where the merge lands.
+2. Leave the worktree with `ExitWorktree` and `action: "keep"`. A session inside a worktree cannot run git in the repo's own folder. Use keep, since remove would delete the branch before it lands.
+3. In the repo's own folder, check that `git branch --show-current` prints `main`.
+4. Run `git merge --ff-only <branch>`, opening the command with the location lines the global `CLAUDE.md` asks for. They name the repo's own folder, where the merge lands.
 
 If the merge says it cannot fast-forward, another session landed first: go back to step 2 with `EnterWorktree` and the worktree's `path`.
-If it says local changes would be overwritten, the main checkout has uncommitted edits to the same files: leave them alone and tell the user.
+If it says local changes would be overwritten, the repo's own folder has uncommitted edits to the same files: leave them alone and tell the user.
 
 If `ExitWorktree` reports no worktree session, the session started inside the worktree and cannot leave it.
-Ask the user to run this skill from a session in the main checkout, naming the branch.
+Ask the user to run this skill from a session in the repo's own folder, naming the branch.
 
 ## 4. Clean up
 
 Git removes a worktree's ignored files, such as `.env`, without asking.
 Run `list.sh` first: if the note names any under `ignored:`, show them to the user and ask before you remove the worktree.
 
-In the main checkout:
+In the repo's own folder:
 
 ```sh
 git worktree remove .claude/worktrees/<name>

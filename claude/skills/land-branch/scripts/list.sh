@@ -4,11 +4,12 @@
 #   list.sh [repo-dir]   default: current directory
 #
 # Prints one line per worktree: its state, branch, what it holds, and path.
+# The first line, "repo", is the repo's own folder, which is no worktree.
 #   in-use    a running process holds its lock
-#   work      uncommitted files, or commits the main checkout's branch lacks
+#   work      uncommitted files, or commits the repo folder's branch lacks
 #   leftover  neither, so removing it loses nothing
 #   check     no branch, git cannot read it, or it holds ignored files that the
-#             main checkout has no same copy of: look before touching it
+#             repo's folder has no same copy of: look before touching it
 # "stale lock" means the process that locked it is gone. Changes nothing.
 set -euo pipefail
 
@@ -57,12 +58,12 @@ reason=""
 
 report() {
   [ -n "$path" ] || return 0
-  # Git always lists the main checkout first.
+  # Git always lists the repo's own folder first.
   if [ "$first" -eq 1 ]; then
     first=0
     base="$branch"
     main="$path"
-    printf 'main checkout  %s  %s\n' "${base:-(no branch)}" "$path"
+    printf '%-8s  %s  %s\n' repo "${base:-(no branch)}" "$path"
     return 0
   fi
 
