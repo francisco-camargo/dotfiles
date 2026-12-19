@@ -53,7 +53,7 @@ Leave the local `main` alone until the pull request merges: GitHub refuses a pus
 1. In the worktree, run `git fetch origin` and `git rebase origin/main`. If that brought in commits, run the checks again.
 2. Show the user `git log --oneline origin/main..HEAD`, and ask if they have not already said to land.
 3. Run `git push -u origin <branch>`, then `gh pr create --base main`. Open each command with the location lines the global `CLAUDE.md` asks for.
-4. Give the user the link. Ask them to merge with "Create a merge commit": a squash or a rebase gives the commits other hashes, and step 4 then refuses to delete the branch.
+4. Give the user the link. Ask them to merge with "Create a merge commit": a squash or a rebase gives the commits other hashes, so `git branch -d` can no longer tell whether `main` has the work. It then refuses, or, while `origin/<branch>` still exists, warns and deletes the branch.
 5. Once they have merged, leave the worktree with `ExitWorktree` and `action: "keep"`, run `git pull --ff-only` in the main checkout, and go to step 4.
 
 Until then, the worktree stays, and `list.sh` shows it as `work`.
