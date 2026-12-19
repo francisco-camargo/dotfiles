@@ -192,7 +192,8 @@ Work left in a worktree is not on `main`, so say so before the session ends.
 In every session, worktree or not:
 
 - Run `git status` before committing. If files this session did not touch are staged, stop and say so.
-- Commit by path: `git commit -m "..." -- <paths>`. The exception is a new executable script on Windows, where this drops the executable flag: commit it without paths once nothing else is staged.
+- Commit by path: `git commit -m "..." -- <paths>`. This takes each file as it is on disk, not as staged, so first check that `git diff --stat -- <paths>` prints nothing; if it prints a file, stage the rest of it or ask.
+- Commit without paths, once `git status` shows nothing else staged, in two cases: part of a file, and a new executable script on Windows, where a path drops the executable flag.
 - Never unstage or reset what this session did not stage.
 
 ## Pull requests

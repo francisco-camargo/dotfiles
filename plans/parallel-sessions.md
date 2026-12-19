@@ -62,7 +62,7 @@ Sessions that share one working tree share one index, so one session's `git comm
 A worktree per session fixes that, but a session started in the main checkout still shares it, so these rules hold in every session:
 
 - A session runs `git status` before committing, and stops if files it did not touch are staged.
-- A session commits by path, `git commit -m "..." -- <paths>`, so the commit takes only its own files.
+- A session commits by path, `git commit -m "..." -- <paths>`, so the commit takes only its own files. Git then reads them from disk, not from the index, so the session first checks that they hold no unstaged edits.
 - A session never unstages or resets what it did not stage.
 
 Committing by path has one catch on Windows: it drops the executable flag from a new script staged with `git add --chmod=+x`.
