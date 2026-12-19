@@ -30,7 +30,7 @@ In the worktree:
 
 1. Run `git status`. Commit what belongs to the work, and ask about anything else. Landing needs a clean tree.
 2. Run `git branch -r --list '*/<branch>'`. If it prints anything, the branch was pushed: do not rebase it, and ask the user how to land it.
-3. Run `git rebase main`. On a conflict you can settle from both sides' intent, settle it and say how. Otherwise run `git rebase --abort` and ask.
+3. If `git merge-base --is-ancestor main HEAD` succeeds, `main` has not moved: skip the rebase. Otherwise run `git rebase main`, opening the command with the location lines the global `CLAUDE.md` asks for. On a conflict you can settle from both sides' intent, settle it and say how. Otherwise run `git rebase --abort` and ask.
 4. Run the repo's checks, the ones its `CLAUDE.md`, README, or `tests/` names. If one fails, fix it here and commit; nothing lands until they pass.
 
 ## 3. Land it
@@ -50,7 +50,7 @@ On any other error, such as no network or no `gh`, say that you could not check 
 
 Leave the local `main` alone until the pull request merges: GitHub refuses a push of it, and it would sit ahead of GitHub's.
 
-1. In the worktree, run `git fetch origin` and `git rebase origin/main`. If that brought in commits, run the checks again.
+1. In the worktree, run `git fetch origin`. If `git merge-base --is-ancestor origin/main HEAD` fails, run `git rebase origin/main` with the location lines, then run the checks again.
 2. Show the user `git log --oneline origin/main..HEAD`, and ask if they have not already said to land.
 3. Run `git push -u origin <branch>`, then `gh pr create --base main`. Open each command with the location lines the global `CLAUDE.md` asks for.
 4. Give the user the link. Ask them to merge with "Create a merge commit": a squash or a rebase gives the commits other hashes, so `git branch -d` can no longer tell whether `main` has the work. It then refuses, or, while `origin/<branch>` still exists, warns and deletes the branch.

@@ -150,13 +150,15 @@ Stage in one tool call and commit in the next, never in one command: the user in
 Do not stop to ask first, and do not print the diff: the staged change is there to read, and the user accepts or refuses the commit at the permission prompt on `git commit`.
 
 Before every commit, name where it lands, so the user can find its row in VS Code's Source Control.
-Open every `git commit`, `push`, `merge`, `revert`, and `cherry-pick`, and every `gh pr create` and `merge`, with these comment lines, in this order:
+Open every command that adds, rewrites, or drops commits with these comment lines, in this order:
 
 ```sh
 # Repo: <the repo's folder, never the worktree's>
 # Branch: <branch>
 # Worktree: <its folder name, or "none" in the repo's own folder>
 ```
+
+That means `git commit`, `push`, `merge`, `revert`, `cherry-pick`, `rebase`, `am`, and `pull` without `--ff-only`; `git reset --hard` or to another commit; `git branch -D` and `-f`; and `gh pr create` and `merge`.
 
 With `none`, the user looks at the repo's row; otherwise, at the worktree's row beneath it.
 To the user, call the repo's own folder that, never "main checkout": Source Control shows no such name.

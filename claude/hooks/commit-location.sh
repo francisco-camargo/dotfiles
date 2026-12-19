@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# PreToolUse gate for commands that put commits on a branch, here or on GitHub:
-# git commit, push, merge, revert, and cherry-pick, and gh pr create and merge.
+# PreToolUse gate for commands that add, rewrite, or drop commits on a branch,
+# here or on GitHub: git commit, push, merge, revert, cherry-pick, rebase, am,
+# and pull, the forms of git reset and git branch that can lose work, and gh pr
+# create and merge.
 # It refuses one unless the command opens with comment lines saying where it
 # runs, which the approval prompt shows:
 #
@@ -20,7 +22,8 @@ IFS= read -r -d '' payload || true
 
 # Most calls stop here, before starting any other process.
 case "$payload" in
-  *git*commit*|*git*push*|*git*merge*|*git*revert*|*git*cherry-pick*|*gh*' pr '*) ;;
+  *git*commit*|*git*push*|*git*merge*|*git*revert*|*git*cherry-pick*) ;;
+  *git*rebase*|*git*' am'*|*git*pull*|*git*reset*|*git*branch*|*gh*' pr '*) ;;
   *) exit 0 ;;
 esac
 
@@ -84,7 +87,9 @@ ps=0
 steps="$(printf '%s' "$command" | LC_ALL=C awk -v ps="$ps" -f "${BASH_SOURCE[0]%/*}/split-steps.awk")" ||
   unsure "this gate could not read the command"
 
-verbs='commit|push|merge|revert|cherry-pick'
+verbs='commit|push|merge|revert|cherry-pick|rebase|am|pull|reset|branch'
+# The same, for a command this gate sees only as text.
+risky="commit|push|merge|revert|cherry-pick|rebase|am|pull|reset[[:space:]]+(.*[[:space:]])?--(hard|soft|mixed|keep|merge)|branch[[:space:]]+(.*[[:space:]])?-([A-Za-z]*[DfMC]|-force)"
 part="(\"[^\"]*\"|'[^']*'|[^[:space:]\"'])"
 arg="($part+)"
 git_re="^(\"([^\"]*[/\\])?git(\.exe)?\"|'([^']*[/\\])?git(\.exe)?'|([^[:space:]\"']*[/\\])?git(\.exe)?)(([[:space:]]+(-[Cc][[:space:]]+$arg|-$part+))*)([[:space:]]+([a-z][a-z-]*)(.*))?$"
@@ -101,7 +106,7 @@ tail_redirect_re="^(.*[^[:space:]])[[:space:]]+[0-9]*[<>]+&?[[:space:]]*$part+$"
 spaced_re='^([^[:space:]]*git(\.exe)?[[:space:]](.*[[:space:]])?--(git-dir|work-tree|namespace))[[:space:]]+(.*)$'
 cut_short_re='^([^[:space:]]*[/\])?git(\.exe)?([[:space:]]+-[^[:space:]]+)*[[:space:]]+-[Cc][[:space:]]+[^[:space:]]*$'
 cd_re='^(cd|chdir|sl|Set-Location)([[:space:]]+(.*))?$'
-shell_re="^([^[:space:]]*/)?((bash|sh|zsh|pwsh|powershell)(\.exe)?[[:space:]](.*[[:space:]])?-[A-Za-z]*[Cc]([a-z]*)?|cmd(\.exe)?[[:space:]]+/[Cc]|eval|xargs|find[[:space:]].*-(exec|ok)(dir)?|Start-Process|saps)[[:space:]](.*[^[:alnum:]_-])?git(\.exe)?[^[:alnum:]_-](.*[^[:alnum:]_./-])?($verbs)([^[:alnum:]_./-]|$)"
+shell_re="^([^[:space:]]*/)?((bash|sh|zsh|pwsh|powershell)(\.exe)?[[:space:]](.*[[:space:]])?-[A-Za-z]*[Cc]([a-z]*)?|cmd(\.exe)?[[:space:]]+/[Cc]|eval|xargs|find[[:space:]].*-(exec|ok)(dir)?|Start-Process|saps)[[:space:]](.*[^[:alnum:]_-])?git(\.exe)?[^[:alnum:]_-](.*[^[:alnum:]_./-])?($risky)([^[:alnum:]_./-]|$)"
 
 approve="This needs your explicit approval (user settings policy)."
 
@@ -128,10 +133,50 @@ skip_options() {
   fi
 }
 
+# True when `git reset $1`, run in folder $2, moves the branch or overwrites
+# files, rather than only unstaging some.
+reset_moves() {
+  local rest="$1" word commit="" count=0
+  while [[ "$rest" =~ ^[[:space:]]+$arg(.*)$ ]]; do
+    word="${BASH_REMATCH[1]}"
+    rest="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}"
+    case "$word" in
+      --hard|--soft|--keep|--merge) return 0 ;;
+      --) return 1 ;;
+      -*) ;;
+      *[\<\>]|*[\<\>]'&') [[ ! "$rest" =~ ^[[:space:]]+$arg(.*)$ ]] || rest="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}" ;;
+      *[\<\>]*) ;;
+      *) count=$((count + 1)); commit="$word" ;;
+    esac
+  done
+  # After a commit come files, and then git resets only those.
+  [ "$count" -eq 1 ] || return 1
+  commit="${commit//[\"\']/}"
+  case "$commit" in HEAD|@) return 1 ;; *'$'*) return 0 ;; esac
+  [ -z "$doubt" ] || return 0
+  git -C "$2" rev-parse --verify -q "$commit^{commit}" >/dev/null 2>&1
+}
+
+# True when `git $1$2`, run in folder $3, can add, rewrite, or drop commits.
+changes_history() {
+  case "$1" in
+    merge|revert|cherry-pick|rebase|am)
+      # These end or carry on what an earlier, approved command started.
+      case "$2 " in
+        ' --abort '*|' --quit '*) return 1 ;;
+        ' --continue '*) case "$1" in rebase|am) return 1 ;; esac ;;
+      esac ;;
+    # This adds only commits that GitHub already has.
+    pull) case "$2 " in *' --ff-only '*) return 1 ;; esac ;;
+    reset) reset_moves "$2" "$3" || return 1 ;;
+    branch) [[ "$2" =~ [[:space:]]-([A-Za-z]*[DfMC][A-Za-z]*|-force)([[:space:]]|$) ]] || return 1 ;;
+  esac
+}
+
 # Record the folder a commit or push runs in.
 aim() {
   if [ -n "$target" ] && [ "$target" != "$1" ]; then
-    unsure "it commits or pushes in two places"
+    unsure "it changes commits in two places"
   fi
   target="$1"
 }
@@ -147,7 +192,7 @@ while IFS= read -r step; do
   case "$step" in
     $'\002'*)
       step="${step#?}"
-      if [ "$cut_short" -eq 1 ] && [[ "$step" =~ ^[^[:space:]]*[[:space:]]+($verbs)([[:space:]]|$) ]]; then
+      if [ "$cut_short" -eq 1 ] && [[ "$step" =~ ^[^[:space:]]*[[:space:]]+($risky)([[:space:]]|$) ]]; then
         unsure "it picks the repo with a substitution"
       fi
       cut_short=0
@@ -187,14 +232,10 @@ while IFS= read -r step; do
     options="${BASH_REMATCH[8]}"
     verb="${BASH_REMATCH[last-1]}"
     rest="${BASH_REMATCH[last]}"
-    # These end a merge, revert, or cherry-pick without committing.
-    case "$verb$rest" in
-      merge' --abort'|revert' --abort'|cherry-pick' --abort') continue ;;
-      merge' --quit'|revert' --quit'|cherry-pick' --quit')    continue ;;
-    esac
     case "|$verbs|" in
       *"|${verb:-none}|"*)
         here="$dir"
+        before="$doubt"
         case "$options" in *--git-dir*|*--work-tree*) doubt="it sets the repo by hand" ;; esac
         while [[ "$options" =~ $dash_c_re ]]; do
           options="${BASH_REMATCH[2]}"
@@ -202,6 +243,10 @@ while IFS= read -r step; do
         done
         there="$dir"
         dir="$here"
+        if ! changes_history "$verb" "$rest" "$there"; then
+          doubt="$before"
+          continue
+        fi
         [ -z "$doubt" ] || unsure "$doubt"
         aim "$there" ;;
       *)

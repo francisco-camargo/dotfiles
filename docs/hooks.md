@@ -51,7 +51,16 @@ Run the one that covers the gate you changed.
 
 ## The git approval gate
 
-This gate requires your approval before Claude puts commits on a branch, here or on GitHub: `git commit`, `push`, `merge`, `revert`, and `cherry-pick`, and `gh pr create` and `merge`.
+This gate requires your approval before Claude adds, rewrites, or drops commits on a branch, here or on GitHub:
+
+- `git commit`, `push`, `merge`, `revert`, `cherry-pick`, `rebase`, and `am`
+- `git pull`, unless it has `--ff-only`, which adds only commits GitHub already has
+- `git reset --hard`, or `git reset` to another commit; unstaging a file goes through
+- `git branch` with a flag that forces: `-D`, `-f`, `-M`, or `-C`
+- `gh pr create` and `merge`
+
+Ending one of these with `--abort` or `--quit` goes through, and so does `--continue` for a rebase or `am` you already approved.
+
 It has three layers:
 
 1. **`hooks.PreToolUse`**: `claude/hooks/commit-location.sh`, which reads the command, checks that it [says where it lands](#it-names-the-repo-branch-and-worktree), and forces an approval prompt. It catches forms the permission rules below miss, such as an option before the subcommand, as in `git -C /repo commit`.
@@ -99,7 +108,7 @@ The cost is that the gate misses git run where it does not look:
 - through an alias or a variable, such as `$g push`
 - through GitHub's API, as in `gh api`
 
-It also leaves out other commands that can add commits to a branch: `git pull`, `git am`, and `git rebase`.
+It also leaves out rarer ways to move a branch, such as `git checkout -B`, `git switch -C`, and `git update-ref`.
 
 A heredoc whose end word has no quotes is the exception to text being text: the shell runs any `$(...)` in it, so the gate reads those.
 Quote the end word, as in `<<'EOF'`, when the text holds backticks.

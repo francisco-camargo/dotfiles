@@ -91,7 +91,7 @@ END {
       i += 2
     } else if (c == "`") {
       if (kind[depth] == "`") close_sub()
-      else open_sub("`", 0)
+      else { buf = buf "$"; open_sub("`", 0) }
       i++
     } else if (quoted[depth]) {
       if (c == "\"") quoted[depth] = 0

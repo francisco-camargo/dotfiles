@@ -22,6 +22,7 @@ export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 for r in alpha 'beta two'; do
   git init -q -b main "$tmp/$r"
   git -C "$tmp/$r" commit -q --allow-empty -m start
+  git -C "$tmp/$r" commit -q --allow-empty -m next
 done
 mkdir "$tmp/alpha/sub" "$tmp/plain"
 git -C "$tmp/alpha" worktree add -q -b topic "$tmp/alpha/.claude/worktrees/wt" 2>/dev/null
@@ -162,6 +163,38 @@ expect ask   'gh pr merge in a named repo'      "$a"  'gh pr merge 12 --repo me/
 expect ask   'gh with the repo first'           "$a"  'gh -R me/other pr merge 3' ''
 expect ask   'gh pr with the repo first'        "$a"  'gh pr --repo me/other merge 3' ''
 expect allow 'gh pr view'                       "$a"  'gh pr view 12' ''
+
+# Commands that rewrite or drop commits.
+expect ask   'rebase, named'                    "$wt" 'git rebase main' "$at_wt"
+expect deny  'rebase with no location'          "$wt" 'git rebase main' ''
+expect deny  'rebase --skip'                    "$a"  'git rebase --skip' ''
+expect allow 'rebase --abort'                   "$a"  'git rebase --abort 2>&1' ''
+expect allow 'rebase --continue'                "$a"  'git rebase --continue' ''
+expect deny  'rebase inside bash -c'            "$a"  "bash -c 'git rebase main'" "$at_a"
+expect deny  'am with no location'              "$a"  'git am x.patch' ''
+expect deny  'pull with no location'            "$a"  'git pull' ''
+expect deny  'pull --rebase'                    "$a"  'git pull --rebase origin main' ''
+expect allow 'pull --ff-only'                   "$a"  'git pull --ff-only' ''
+expect ask   'reset --hard, named'              "$a"  'git reset --hard' "$at_a"
+expect deny  'reset --hard with no location'    "$a"  'git reset --hard origin/main' ''
+expect deny  'reset --hard, old location'       "$a"  "git -C '$b' reset --hard" "$at_a"
+expect deny  'reset --hard inside bash -c'      "$a"  "bash -c 'git reset --hard'" "$at_a"
+expect deny  'reset to another commit'          "$a"  'git reset HEAD~1 > /dev/null' ''
+expect deny  'reset to a quoted commit'         "$a"  "git reset -q 'HEAD~1'" ''
+expect deny  'reset to a branch elsewhere'      "$tmp" 'git -C alpha reset topic~1' ''
+expect deny  'reset to a substitution'          "$a"  'git reset $(git merge-base main topic)' ''
+expect deny  'reset to backticks'               "$a"  'git reset `git merge-base main topic`' ''
+expect deny  'reset to a variable'              "$a"  'git reset "$old"' ''
+expect allow 'reset alone'                      "$a"  'git reset' ''
+expect allow 'reset of a file'                  "$a"  'git reset notes.md 2>&1' ''
+expect allow 'reset of a file after --'         "$a"  'git reset -q HEAD -- notes.md' ''
+expect allow 'reset of a file from a commit'    "$a"  'git reset HEAD~1 notes.md' ''
+expect deny  'branch -D with no location'       "$a"  'git branch -D topic' ''
+expect deny  'branch -f with no location'       "$a"  'git branch -f topic HEAD~1' ''
+expect deny  'branch --delete --force'          "$a"  'git branch --delete --force topic' ''
+expect allow 'branch -d'                        "$a"  'git branch -d topic' ''
+expect allow 'branch, listed'                   "$a"  'git branch -avv --format="%(refname)"' ''
+expect allow 'branch inside bash -c'            "$a"  "bash -c 'git branch -a'" ''
 
 # Text that only mentions a commit is not one.
 expect allow 'a commit written to a file'       "$a"  "printf 'git commit -F - <<EOF' >> big; head -c 9 big | tr a b" ''
