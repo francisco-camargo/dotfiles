@@ -73,6 +73,9 @@ Ask the user to run this skill from a session in the main checkout, naming the b
 
 ## 4. Clean up
 
+Git removes a worktree's ignored files, such as `.env`, without asking.
+Run `list.sh` first: if the note names any under `ignored:`, show them to the user and ask before you remove the worktree.
+
 In the main checkout:
 
 ```sh
@@ -92,7 +95,7 @@ Run `list.sh` again and act on each state:
 - **`leftover`:** nothing would be lost. Name these and offer to remove them. Once the user agrees, run `git worktree unlock <path>` if the note says "stale lock", then the commands in step 4.
 - **`work`:** name the branch and what it holds, and ask whether to land it or leave it. Never remove it.
 - **`in-use`:** another session is working there. Leave it alone.
-- **`check`:** look at it and report what you find.
+- **`check`:** look at it and report what you find. Where the note names ignored files, removing the worktree deletes them: ask about those by name.
 
 A session closed and due to be resumed can look like a `leftover`, so ask even when nothing would be lost.
 

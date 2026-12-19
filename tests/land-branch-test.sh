@@ -20,6 +20,8 @@ cd "$tmp"
 git init -q -b main scratch
 cd scratch
 git commit -q --allow-empty -m start
+printf '%s\n' .env .venv/ >>.git/info/exclude
+echo shared >.env
 
 add() { git worktree add -q -b "$1" "$tmp/$1" 2>/dev/null; }
 
@@ -33,6 +35,9 @@ dead=99999999
 add clean
 add untracked;  echo x >"$tmp/untracked/new file"
 add ahead;      git -C "$tmp/ahead" commit -q --allow-empty -m more
+add copied;     echo shared >"$tmp/copied/.env"
+add edited;     echo mine >"$tmp/edited/.env"
+add built;      mkdir "$tmp/built/.venv"; echo x >"$tmp/built/.venv/f"
 add stale;      git worktree lock --reason "claude session stale (pid $dead)" "$tmp/stale"
 add stale-work; echo x >"$tmp/stale-work/f"
 git worktree lock --reason "claude session stale-work (pid $dead)" "$tmp/stale-work"
@@ -56,6 +61,9 @@ expect 'the main checkout comes first'       '^main checkout +main '
 expect 'a clean, landed branch is leftover'  '^leftover +clean +\[\]'
 expect 'an untracked file is work'           '^work +untracked +\[1 uncommitted\]'
 expect 'a commit main lacks is work'         '^work +ahead +\[1 not on main\]'
+expect 'an ignored copy of a file is leftover' '^leftover +copied +\[\]'
+expect 'an ignored file that differs is flagged' '^check +edited +\[ignored: \.env\]'
+expect 'an ignored folder is flagged'        '^check +built +\[ignored: \.venv/\]'
 expect 'a dead process leaves a stale lock'  '^leftover +stale +\[stale lock\]'
 expect 'a stale lock does not hide work'     '^work +stale-work +\[stale lock, 1 uncommitted\]'
 expect 'a running process means in use'      '^in-use +live +\[pid'

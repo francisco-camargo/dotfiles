@@ -7,7 +7,8 @@
 #   in-use    a running process holds its lock
 #   work      uncommitted files, or commits the main checkout's branch lacks
 #   leftover  neither, so removing it loses nothing
-#   check     no branch, or git cannot read it: look before touching it
+#   check     no branch, git cannot read it, or it holds ignored files that the
+#             main checkout has no same copy of: look before touching it
 # "stale lock" means the process that locked it is gone. Changes nothing.
 set -euo pipefail
 
@@ -28,7 +29,26 @@ alive() {
   fi
 }
 
+# Name the ignored files in worktree $1 that would be lost with it. Git removes
+# them without a word. An ignored folder counts as lost, since comparing one such
+# as .venv/ would take too long.
+only_here() {
+  local entry names="" count=0
+  while IFS= read -r -d '' entry; do
+    case "$entry" in '!! '*) entry="${entry#???}" ;; *) continue ;; esac
+    case "$entry" in
+      */) ;;
+      *) ! cmp -s "$1/$entry" "$main/$entry" || continue ;;
+    esac
+    count=$((count + 1))
+    [ "$count" -gt 3 ] || names="${names:+$names, }$entry"
+  done < <(git -C "$1" status --porcelain -z --untracked-files=all --ignored=matching)
+  [ "$count" -le 3 ] || names="$names, and $((count - 3)) more"
+  printf '%s' "$names"
+}
+
 base=""
+main=""
 first=1
 path=""
 branch=""
@@ -41,11 +61,12 @@ report() {
   if [ "$first" -eq 1 ]; then
     first=0
     base="$branch"
+    main="$path"
     printf 'main checkout  %s  %s\n' "${base:-(no branch)}" "$path"
     return 0
   fi
 
-  local state="" note="" pid="" dirty ahead
+  local state="" note="" pid="" dirty ahead ignored
   if [ "$locked" -eq 1 ]; then
     pid="$(printf '%s\n' "$reason" | grep -o 'pid [0-9][0-9]*' | grep -o '[0-9]*$' || true)"
     if [ -z "$pid" ]; then
@@ -65,7 +86,12 @@ report() {
       state=check
     else
       ahead="$(git -C "$repo" rev-list --count "refs/heads/$base..refs/heads/$branch")"
+      ignored="$(only_here "$path")"
       state=leftover
+      if [ -n "$ignored" ]; then
+        state=check
+        note="${note:+$note, }ignored: $ignored"
+      fi
       if [ -n "$dirty" ]; then
         state=work
         note="${note:+$note, }$(printf '%s\n' "$dirty" | grep -c .) uncommitted"
