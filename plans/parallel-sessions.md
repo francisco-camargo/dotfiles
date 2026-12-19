@@ -100,7 +100,7 @@ The [git approval gate](../docs/hooks.md#the-git-approval-gate) asks before the 
 - [x] Add `"git.detectWorktrees": true` to what [VS Code settings](vscode-settings.md) carries over, so every machine gets it, and have that plan drop the reminder from `install.sh` once it places `settings.json`.
 - [x] Gate commits, pushes, merges, and pull requests on naming the repo, branch, and worktree.
 - [x] Have `land-branch` ask GitHub whether `main` needs a pull request, and open one where it does, as in francisco-camargo.
-- [ ] Copy repo-template's link check fix into each repo that still lacks it: gb-after-school-program, gb-financial-transactions, gb-flyers, gb-roles-and-responsibilities, and gb-westlake-company-agreement.
+- [ ] Copy repo-template's link check fix into each repo that still lacks it; `repo-template-check` finds them.
 - [ ] Run `git pull` and `./install.sh` on each other machine. Without the install, the git gate's script is missing there.
 - [ ] On the machine that holds them, fit the weekly-recap, period-recap, fix-line-endings, and teams-recap-notes skills to the commit rules: name the location, and commit by path. fix-line-endings runs `git add --renormalize .`, which stages the whole repo.
 
