@@ -44,6 +44,7 @@ If you already have a `~/.claude/settings.json`, read [`install.sh` and an exist
 
 Edit a file here, commit it, and `git pull` on the other machines.
 With symlinks, the change takes effect at once.
+[After you install or update](docs/install.md#after-you-install-or-update) lists what else to check.
 
 The link works the other way too.
 Claude Code edits `~/.claude/settings.json` itself when you change a `/config` option stored in user settings, such as the theme.
