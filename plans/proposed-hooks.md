@@ -11,7 +11,7 @@ Nothing here is decided.
 
 ## The proposals
 
-Each adds a pattern escaped inside JSON, which strengthens the case for [the hook scripts plan](hook-scripts.md).
+Write each as a script that [reads the command as a shell does](../docs/hooks.md#read-the-command-as-a-shell-does), as the gates in `claude/hooks/` do.
 
 ### Block `pip install`
 
@@ -56,7 +56,7 @@ None.
 
 ## Open questions
 
-- **Order:** add these before or after [the hook scripts plan](hook-scripts.md)? Leaning after, so each new gate is a script from the start.
+None.
 
 ## Done when
 

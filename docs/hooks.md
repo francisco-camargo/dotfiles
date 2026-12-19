@@ -7,7 +7,10 @@ A `PreToolUse` hook runs before a Bash or PowerShell tool call and can let it th
 The git gate backs its hook with further layers of permission rules; the rest are the hook alone.
 
 To drop a gate, delete its entry in `hooks.PreToolUse`.
-To turn a `sed` or uv refusal into a prompt, change that entry's `"permissionDecision": "deny"` to `"ask"`.
+To turn a `sed` or uv refusal into a prompt, change `deny` to `decide ask` in its script.
+
+Each gate is a script in `claude/hooks/`, which `install.sh` places at `~/.claude/hooks/`.
+Where a script is missing, its gate is off, and a `SessionStart` hook says so when a session starts.
 
 ## Rules for every gate
 
@@ -19,35 +22,30 @@ Use `bash`, `sed`, `grep`, and `awk`.
 Use no `jq`, `node`, or `python`, none of which are reliably installed.
 Keep it that way, or a hook will silently stop firing on a machine that lacks the dependency.
 
-### Test the pattern after JSON escaping
+### Read the command as a shell does
 
-The `sed` and uv patterns are strings inside `settings.json`, so an alternation written `\|\|` at a shell prompt has to survive as `\\|\\|`, and `\.` as `\\.`.
-Get that wrong and the pattern still parses, still exits 0, and matches nothing.
-Test the string pulled back out of `settings.json`, not the one typed into the shell.
+A gate must not match words in the raw tool call.
+Such a pattern cannot see quotes or where a command ends, so it refuses text that only mentions an edit and misses edits it should catch.
+Each fix to the old `sed` pattern traded one of those for the other.
 
-Claude Code then turns each `\\` into `\` once more before the shell runs the hook, so a doubled backslash in the decoded string reaches `grep` single.
-To match a literal backslash, write `[\\]` in the JSON: `grep` reads a backslash inside brackets as itself, and no layer changes it.
+The gates share these files in `claude/hooks/`:
 
-### A command can start on a later line
+- `read-command.sh` reads the tool call and answers it.
+- `split-steps.awk` splits a command into steps and drops comments and heredoc text.
+- `programs.awk` names the program each step runs, past `sudo`, `xargs`, `find -exec`, `bash -c`, and the like, with its arguments.
 
-The `sed` and uv gates read the raw JSON payload, where a newline in a multi-line command arrives as the two characters `\n`.
-A gate that anchors a command to the start or to `;`, `&&`, `|` must also accept `\n` before it, or the second line of a call slips through.
+A gate then looks at a program's name and arguments, and nothing else.
+Put a new gate's logic in a script that does the same, not in a string in `settings.json`.
 
-### A gate runs only when its command does
+### Read all the input
 
-The `sed` and uv gates carry an `if` rule, `Bash(sed *)` or `Bash(py*)`, so Claude Code starts them only when some part of the call runs `sed` or a name starting with `py`.
-Claude Code splits the call itself, so `sed -i` inside quotes, a commit message, or a heredoc does not start the gate.
-An `if` rule names one tool, so each gate has a Bash handler and a PowerShell handler with the same command; `tests/hooks-test.sh` fails if the copies differ.
-
-### Text after `git commit` belongs to the git gate
-
-The `sed` and uv gates cut the command at `git … commit` before matching, so a commit message that mentions `sed -i` or starts a line with `python` goes through even when a real `sed` elsewhere in the call starts the gate.
-The git gate already shows the whole command for approval.
+An `awk` that exits early breaks the pipe that feeds it, and under `pipefail` the gate then fails.
+Claude Code runs the command when a gate fails, so note what you find and answer at the end.
 
 ### Run the test after a change
 
-`tests/hooks-test.sh` runs the `sed` and uv gates as written in `settings.json` against sample commands, and `tests/commit-location-test.sh` does the same for the git gate's script.
-Run the one that covers the gate you changed.
+`tests/hooks-test.sh` runs the `sed` and uv gates against sample commands, and `tests/commit-location-test.sh` does the same for the git gate.
+Run both after changing a file they share, and add a case for each command a gate got wrong.
 
 ## The git approval gate
 
@@ -91,7 +89,7 @@ It shows a hook's own message on some prompts, but left it out on commits that a
 ### It follows folder changes
 
 A commit lands where the command has moved to, so the gate follows `cd` and `git -C` through the command.
-Where it cannot tell, it refuses and asks for the earlier steps to run in their own call: a `cd` to a variable, a branch switch before the commit, commits in two places, or git run inside `bash -c`.
+Where it cannot tell, it refuses and asks for the earlier steps to run in their own call: a `cd` to a variable, a branch switch before the commit, `GIT_DIR` set by hand, commits in two places, or git run inside `bash -c`.
 
 For a push, the lines name the branch checked out there; a command that pushes another branch names it itself.
 `gh pr` with `--repo` ignores the folder, so it asks without the lines.
@@ -108,16 +106,10 @@ The cost is that the gate misses git run where it does not look:
 - through an alias or a variable, such as `$g push`
 - through GitHub's API, as in `gh api`
 
-It also leaves out rarer ways to move a branch, such as `git checkout -B`, `git switch -C`, and `git update-ref`.
+It also leaves out rarer ways to move a branch, such as `git checkout -B`, `git switch -C`, `git update-ref`, and `git filter-branch`.
 
 A heredoc whose end word has no quotes is the exception to text being text: the shell runs any `$(...)` in it, so the gate reads those.
 Quote the end word, as in `<<'EOF'`, when the text holds backticks.
-
-### It lives in a script
-
-The logic is too long for a string in JSON, so `settings.json` calls the script, which `install.sh` places at `~/.claude/hooks/`.
-It needs only `bash`, `git`, `grep`, and `awk`.
-Run `tests/commit-location-test.sh` after changing it.
 
 ## The sed gate
 
@@ -130,18 +122,16 @@ A pattern that looks literal matches more than it says.
 Run by hand that is survivable, because you read the diff before moving on.
 Run as one step in a longer task it is not: the mangled line becomes the base for the next several edits, and by the time it surfaces the diff is hard to untangle.
 
-The hook denies a sed invocation carrying `-i`, `--in-place`, or an `s///` substitution.
+The gate denies a `sed` that has `-i`, `--in-place`, or an `s///` substitution, wherever it runs: after a `git commit`, in a pipe, or through `xargs` or `find -exec`.
 It leaves `sed -n '1,50p' file` alone, so paging a file still works.
 The refusal names the alternatives, so the response is to use the `Edit` tool or write a short script, not to look for a way around the hook.
 
-### It trims the payload before matching
+### It reads sed's script
 
-This step took a second try to get right; keep it if you edit the gate.
+Text alone cannot tell an `s` command from the `s/` in a path or a line address, as in `sed -n '/^## Open items/,/x/p'`.
+So `claude/hooks/sed-edits.awk` reads sed's options and script as sed does: it skips addresses, labels, and text, and looks for an `s` where a command can stand.
 
-The hook reads the command out of the tool payload with a `sed -n 's/.*"command"...//p'` extraction.
-That extraction is greedy in one direction only: it strips everything before the command but leaves the rest of the JSON, including the `description` field, on the line.
-Any description containing `files,` or `functions,` then reads as an `s,` substitution and blocks a harmless command.
-The second `sed 's/"[,}].*$//'` cuts the line at the end of the command value, which stops it.
+The gate does not see a script that sed reads from a file with `-f`, or one held in a variable.
 
 ## The uv gate
 
@@ -153,7 +143,7 @@ On this machine `python` and `python3` on `PATH` are symlinks to `AppInstallerPy
 No Python is installed outside uv; the only real interpreter is the one under `%APPDATA%\uv\python\`.
 So `python script.py` cannot succeed here, and trying costs a turn spent reading a failure that looks like a missing file rather than a missing interpreter.
 
-The hook matches those names in command position: at the start of a line, or after `;`, `&&`, `||`, `|`, or `(`.
+The gate matches those names only where a command runs one of them.
 A deny rule such as `Bash(python *)` would also catch `cd src && python app.py`, since Claude Code checks each part of a chained command, but it refuses without saying what to run instead.
 The hook's message is what makes it worth a hook.
 
@@ -162,8 +152,6 @@ It also leaves alone an explicit interpreter path such as `.venv/Scripts/python.
 `pytest` passes too, though it shares its first two letters with the `py` launcher.
 
 The refusal names the `uv` forms to use, so the correction arrives in the same turn and the next attempt is `uv run`, not a hunt for the interpreter.
-
-This gate prompted the rule to [test the pattern after JSON escaping](#test-the-pattern-after-json-escaping): the alternation `\|\|` and the escaped `\.` both had to be written into JSON doubled.
 
 The gate does not cover `pip`.
 `pip install` reaches for the same missing interpreter, and `uv pip` or `uv add` replaces it; leaving it out is a matter of scope, not a finding that it is safe.

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Someone who keeps their own `settings.json` can take the gates without merging JSON by hand: each gate lives in a script, and a project can commit the gates to its own `.claude/settings.json`.
+Someone who keeps their own `settings.json` can take the gates without merging JSON by hand: a project can commit the gates to its own `.claude/settings.json`.
 
 ## Why
 
@@ -15,19 +15,19 @@ A merger written in awk would fail quietly on a nested key, which is the failure
 
 ## The two pieces
 
-- **Hook bodies in scripts.** `sed-gate.sh` and `uv-gate.sh` beside the git gate's `claude/hooks/commit-location.sh`, with `settings.json` holding stanzas that call them. It shrinks the block a person has to paste, and makes each gate testable on its own rather than by pulling a string back out of JSON, which the uv gate's escaping already argues for.
+- **Hook bodies in scripts.** Done: each gate is a script in `claude/hooks/`, and `settings.json` holds stanzas that call them, which shrinks the block a person has to paste.
 - **The project-level route.** Hook entries merge across settings levels rather than replacing each other, so the gates work committed to a project's `.claude/settings.json`. Everyone who clones that repo gets the gates, and no home directory is touched.
 
 ## Steps
 
 - [x] Have `install.sh` place `claude/hooks/`, with the git approval gate as its first script.
-- [ ] Move the `sed` and uv gates' bodies into a script under `claude/hooks/`, and have `settings.json` call it.
-- [ ] Point `tests/hooks-test.sh` at the scripts.
+- [x] Move the `sed` and uv gates' bodies into a script under `claude/hooks/`, and have `settings.json` call it.
+- [x] Point `tests/hooks-test.sh` at the scripts.
 - [ ] Write the project-level route as a snippet a repo can commit.
 
 ## Docs to update
 
-- [ ] [docs/hooks.md](../docs/hooks.md): the gates live in scripts; revise the rules about JSON escaping.
+- [x] [docs/hooks.md](../docs/hooks.md): the gates live in scripts; revise the rules about JSON escaping.
 - [ ] [docs/install.md](../docs/install.md#installsh-and-an-existing-settingsjson): point a person with their own settings at the scripts and the project-level route.
 - [x] `README.md`: add `claude/hooks/` to the file table.
 - [ ] repo-template's `plans/missing-files.md`: its `.claude/settings.json` step links here; point it at the snippet once this plan is deleted.

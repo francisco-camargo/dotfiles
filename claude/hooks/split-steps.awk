@@ -1,7 +1,9 @@
-# Split a shell command into its steps, one per line, for commit-location.sh.
+# Split a shell command into its steps, one per line, for the gates beside it.
 #
 #   awk -f split-steps.awk               bash
 #   awk -v ps=1 -f split-steps.awk       PowerShell
+#
+# A newline inside quotes is printed as a space, or as nl when that is set.
 #
 # A step ends at ; & | or a newline, unless that sits inside quotes. Comments
 # and heredoc bodies are dropped, so text that mentions a command is not taken
@@ -13,7 +15,7 @@
 # began before it.
 
 function out() {
-  gsub(/[\r\n]/, " ", buf)
+  gsub(/[\r\n]/, nl, buf)
   if (buf ~ /[^ \t]/) print buf
   buf = ""
 }
@@ -68,6 +70,8 @@ function skip_bodies(   h, e, line, start, found, body, kept) {
   }
   pending = 0
 }
+
+BEGIN { if (nl == "") nl = " " }
 
 { s = s $0 "\n" }
 

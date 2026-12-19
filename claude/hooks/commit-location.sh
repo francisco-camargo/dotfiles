@@ -14,11 +14,14 @@
 # it cannot tell which folder the command runs in, it refuses and says why.
 # With the right location, it asks the user to approve the command.
 #
-# split-steps.awk, beside this file, reads the command's quotes and heredocs.
+# read-command.sh, beside this file, reads the call, and split-steps.awk the
+# command's quotes and heredocs.
 # tests/commit-location-test.sh covers it; docs/hooks.md explains it.
 set -euo pipefail
 
-IFS= read -r -d '' payload || true
+# shellcheck source=claude/hooks/read-command.sh
+source "${BASH_SOURCE[0]%/*}/read-command.sh"
+read_payload
 
 # Most calls stop here, before starting any other process.
 case "$payload" in
@@ -27,32 +30,6 @@ case "$payload" in
   *gh*pr*create*|*gh*pr*merge*) ;;
   *) exit 0 ;;
 esac
-
-# Print one string field of the payload, decoded. A quote inside a JSON string
-# has a backslash before it, so `"command":` can only be the field itself.
-field() {
-  local raw
-  raw="$(printf '%s' "$payload" |
-    grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"([^\"\\]|\\\\.)*\"" || true)"
-  raw="${raw%%$'\n'*}"
-  raw="${raw#*:}"
-  raw="${raw#*\"}"
-  raw="${raw%\"}"
-  # printf decodes every JSON escape Claude Code writes except \".
-  printf '%b' "${raw//\\\"/\\x22}"
-}
-
-decide() {
-  local reason="$2"
-  reason="${reason//\\/\\\\}"
-  reason="${reason//\"/\\\"}"
-  reason="${reason//$'\n'/\\n}"
-  reason="${reason//$'\t'/ }"
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"%s"}}' "$1" "$reason"
-  exit 0
-}
-
-deny() { decide deny "$1"; }
 
 unsure() {
   deny "Cannot tell where this would land: $1. Run the steps before it in their own call, then run the git or gh command directly."
@@ -82,10 +59,8 @@ command="$(field command)"
 command="${command//$'\r'/}"
 dir="$(field cwd)"
 dir="${dir//\\//}"
-ps=0
-[ "$(field tool_name)" != PowerShell ] || ps=1
 
-steps="$(printf '%s' "$command" | LC_ALL=C awk -v ps="$ps" -f "${BASH_SOURCE[0]%/*}/split-steps.awk")" ||
+steps="$(printf '%s' "$command" | LC_ALL=C awk -v ps="$(is_powershell)" -f "$hooks_dir/split-steps.awk")" ||
   unsure "this gate could not read the command"
 
 verbs='commit|push|merge|revert|cherry-pick|rebase|am|pull|reset|branch'
