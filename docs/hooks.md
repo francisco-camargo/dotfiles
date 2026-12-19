@@ -4,7 +4,7 @@ The [README](../README.md#hooks) lists the gates; this page explains each one.
 
 Each gate below is an entry in `hooks.PreToolUse` in `claude/settings.json`.
 A `PreToolUse` hook runs before a Bash or PowerShell tool call and can let it through, force an approval prompt, or refuse it.
-The git gate backs its hook with further layers of permission rules; the rest are the hook alone.
+The git gate is mostly permission rules, with a hook that labels the prompt; the rest are the hook alone.
 
 To drop a gate, delete its entry in `hooks.PreToolUse`.
 To turn a `sed` or uv refusal into a prompt, change `deny` to `decide ask` in its script.
@@ -24,7 +24,7 @@ Keep it that way, or a hook will silently stop firing on a machine that lacks th
 
 ### Read the command as a shell does
 
-A gate must not match words in the raw tool call.
+A gate that refuses must not match words in the raw tool call.
 Such a pattern cannot see quotes or where a command ends, so it refuses text that only mentions an edit and misses edits it should catch.
 Each fix to the old `sed` pattern traded one of those for the other.
 
@@ -44,33 +44,27 @@ Claude Code runs the command when a gate fails, so note what you find and answer
 
 ### Run the test after a change
 
-`tests/hooks-test.sh` runs the `sed` and uv gates against sample commands, and `tests/commit-location-test.sh` does the same for the git gate.
+`tests/hooks-test.sh` runs the `sed` and uv gates against sample commands, and `tests/commit-location-test.sh` checks the lines the git gate adds.
 Run both after changing a file they share, and add a case for each command a gate got wrong.
 
 ## The git approval gate
 
-This gate requires your approval before Claude adds, rewrites, or drops commits on a branch, here or on GitHub:
+This gate asks for your approval before Claude adds, rewrites, or drops commits.
+It has three parts:
 
-- `git commit`, `push`, `merge`, `revert`, `cherry-pick`, `rebase`, and `am`
-- `git pull`, unless it has `--ff-only`, which adds only commits GitHub already has
-- `git reset --hard`, or `git reset` to another commit; unstaging a file goes through
-- `git branch` with a flag that forces: `-D`, `-f`, `-M`, or `-C`
-- `gh pr create` and `merge`
-
-Ending one of these with `--abort` or `--quit` goes through, and so does `--continue` for a rebase or `am` you already approved.
-
-It has three layers:
-
-1. **`hooks.PreToolUse`**: `claude/hooks/commit-location.sh`, which reads the command, checks that it [says where it lands](#it-names-the-repo-branch-and-worktree), and forces an approval prompt. It catches forms the permission rules below miss, such as an option before the subcommand, as in `git -C /repo commit`.
-2. **`permissions.ask`**: rules for `Bash(git commit:*)`, `Bash(git push:*)` and the PowerShell equivalents, which still ask if the script is missing. Claude Code checks them against each part of a chained command, so they catch `cd /repo && git commit`. `ask` rules beat `allow` rules, so a project cannot grant itself permission later.
+1. **`permissions.ask`**: a rule for each command that asks first, such as `git commit`, `push`, `merge`, and `rebase`, `git reset --hard`, and `gh pr create`, for Bash and PowerShell alike. Claude Code checks them against each part of a chained command, so they catch `cd /repo && git commit`. `ask` rules beat `allow` rules, so a project cannot grant itself permission later.
+2. **`hooks.PreToolUse`**: `claude/hooks/commit-location.sh`, which [shows where a commit lands](#it-shows-the-repo-branch-and-worktree).
 3. **`autoMode.soft_deny`**: stops auto mode's classifier from approving a commit itself, and spells out that "save this" or "version this" is not authorization.
 
 To tighten it from "prompt me" to "never, I'll run git myself", move the entries from `permissions.ask` to `permissions.deny`.
 
-### It names the repo, branch, and worktree
+The rules match how a command starts, so they miss an option before the subcommand, as in `git -C /repo commit`, and git run through a script or an alias.
+They also leave out a plain `git pull`, since a rule for it would ask about `git pull --ff-only` too, and `git reset HEAD~1`, which no rule can tell from unstaging a file.
+
+### It shows the repo, branch, and worktree
 
 With several repos and worktrees open, the approval prompt for a commit does not say which one it lands in.
-The gate refuses a command unless it opens with comment lines like these:
+So the hook puts lines like these on top of the command, where the prompt shows them:
 
 ```sh
 # Repo: dotfiles
@@ -79,37 +73,20 @@ The gate refuses a command unless it opens with comment lines like these:
 ```
 
 In the repo's own folder, the last line reads `# Worktree: none`, and the repo's row in Source Control is the one to look at.
-The gate asks git for the real values, so it refuses a wrong location as well as a missing one.
-The refusal gives the right lines, and Claude runs the command again with them.
 
 The location goes in the command because VS Code's prompt always shows that, with its lines kept apart.
-The prompt runs the lines of a description together.
 It shows a hook's own message on some prompts, but left it out on commits that a `permissions.ask` rule also matched.
 
-### It follows folder changes
+### It does not follow shell syntax
 
-A commit lands where the command has moved to, so the gate follows `cd` and `git -C` through the command.
-Where it cannot tell, it refuses and asks for the earlier steps to run in their own call: a `cd` to a variable, a branch switch before the commit, `GIT_DIR` set by hand, commits in two places, or git run inside `bash -c`.
+The hook labels a command that starts with `git commit`, `git push`, or `git merge`, and looks up the folder the session is in.
+A chained command, such as `cd /repo && git commit`, still asks, but without the lines.
+In `git commit && cd /other && git push`, the lines are true of the commit alone.
+`claude/CLAUDE.md` tells Claude to run each of these as its own command.
 
-For a push, the lines name the branch checked out there; a command that pushes another branch names it itself.
-`gh pr` with `--repo` ignores the folder, so it asks without the lines.
-
-### It reads quotes and heredocs
-
-`claude/hooks/split-steps.awk` splits the command into steps the way a shell does.
-A commit message or a file that mentions `git push` is text, and does not set off the gate.
-Matching the words anywhere in the command did, and prompted for staging a file named `commit-location.sh`.
-
-The cost is that the gate misses git run where it does not look:
-
-- inside another program or a script file
-- through an alias or a variable, such as `$g push`
-- through GitHub's API, as in `gh api`
-
-It also leaves out rarer ways to move a branch, such as `git checkout -B`, `git switch -C`, `git update-ref`, and `git filter-branch`.
-
-A heredoc whose end word has no quotes is the exception to text being text: the shell runs any `$(...)` in it, so the gate reads those.
-Quote the end word, as in `<<'EOF'`, when the text holds backticks.
+An earlier version made Claude write the lines, and refused a command whose lines were wrong.
+To judge any command, it had to follow `cd`, subshells, wrappers, and quotes, and every review found more syntax it misread.
+Leave an unlabeled prompt unlabeled rather than start that again.
 
 ## The sed gate
 

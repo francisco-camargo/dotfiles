@@ -30,7 +30,7 @@ In the worktree:
 
 1. Run `git status`. Commit what belongs to the work, and ask about anything else. Landing needs a clean tree.
 2. Run `git branch -r --list '*/<branch>'`. If it prints anything, the branch was pushed: do not rebase it, and ask the user how to land it.
-3. If `git merge-base --is-ancestor main HEAD` succeeds, `main` has not moved: skip the rebase. Otherwise run `git rebase main`, opening the command with the location lines the global `CLAUDE.md` asks for. On a conflict you can settle from both sides' intent, settle it and say how. Otherwise run `git rebase --abort` and ask.
+3. If `git merge-base --is-ancestor main HEAD` succeeds, `main` has not moved: skip the rebase. Otherwise run `git rebase main`. On a conflict you can settle from both sides' intent, settle it and say how. Otherwise run `git rebase --abort` and ask.
 4. Run the repo's checks, the ones its `CLAUDE.md`, README, or `tests/` names. If one fails, fix it here and commit; nothing lands until they pass.
 
 ## 3. Land it
@@ -61,9 +61,9 @@ On any other error, such as no network or no `gh`, say that you could not check 
 
 Leave the local `main` alone until the pull request merges: GitHub refuses a push of it, and it would sit ahead of GitHub's.
 
-1. In the worktree, run `git fetch origin`. If `git merge-base --is-ancestor origin/main HEAD` fails, run `git rebase origin/main` with the location lines, then run the checks again.
+1. In the worktree, run `git fetch origin`. If `git merge-base --is-ancestor origin/main HEAD` fails, run `git rebase origin/main`, then run the checks again.
 2. Show the user `git log --oneline origin/main..HEAD`, and ask if they have not already said to land.
-3. Run `git push -u origin <branch>`, then `gh pr create --base main`. Open each command with the location lines the global `CLAUDE.md` asks for.
+3. Run `git push -u origin <branch>`, then `gh pr create --base main`, each in its own call.
 4. Give the user the link. Ask them to merge with "Create a merge commit": a squash or a rebase gives the commits other hashes, so `git branch -d` can no longer tell whether `main` has the work. It then refuses, or, while `origin/<branch>` still exists, warns and deletes the branch.
 5. Once they have merged, leave the worktree with `ExitWorktree` and `action: "keep"`, run `git pull --ff-only` in the repo's own folder, and go to step 4.
 
@@ -74,7 +74,7 @@ Until then, the worktree stays, and `list.sh` shows it as `work`.
 1. Show the user `git log --oneline main..HEAD`, and ask if they have not already said to land.
 2. Leave the worktree with `ExitWorktree` and `action: "keep"`. A session inside a worktree cannot run git in the repo's own folder. Use keep, since remove would delete the branch before it lands.
 3. In the repo's own folder, check that `git branch --show-current` prints `main`.
-4. Run `git merge --ff-only <branch>`, opening the command with the location lines the global `CLAUDE.md` asks for. They name the repo's own folder, where the merge lands.
+4. Run `git merge --ff-only <branch>` as its own command. The approval prompt then names the repo's own folder, where the merge lands.
 
 If the merge says it cannot fast-forward, another session landed first: go back to step 2 with `EnterWorktree` and the worktree's `path`.
 If it says local changes would be overwritten, the repo's own folder has uncommitted edits to the same files: leave them alone and tell the user.

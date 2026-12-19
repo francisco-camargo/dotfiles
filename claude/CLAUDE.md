@@ -149,22 +149,11 @@ Stage the change, then run `git commit` in the same turn.
 Stage in one tool call and commit in the next, never in one command: the user inspects the staged change while the commit prompt waits.
 Do not stop to ask first, and do not print the diff: the staged change is there to read, and the user accepts or refuses the commit at the permission prompt on `git commit`.
 
-Before every commit, name where it lands, so the user can find its row in VS Code's Source Control.
-Open every command that adds, rewrites, or drops commits with these comment lines, in this order:
+Run `git commit`, `push`, and `merge` each as its own command that starts with `git`, with any `cd` in an earlier call.
+A hook then puts the repo, branch, and worktree on top of the command, so the user sees where it lands.
+Do not write those lines yourself.
 
-```sh
-# Repo: <the repo's folder, never the worktree's>
-# Branch: <branch>
-# Worktree: <its folder name, or "none" in the repo's own folder>
-```
-
-That means `git commit`, `push`, `merge`, `revert`, `cherry-pick`, `rebase`, `am`, and `pull` without `--ff-only`; `git reset --hard` or to another commit; `git branch -D` and `-f`; and `gh pr create` and `merge`.
-
-With `none`, the user looks at the repo's row; otherwise, at the worktree's row beneath it.
-To the user, call the repo's own folder that, never "main checkout": Source Control shows no such name.
-
-A hook refuses the call when a line is missing or wrong, and gives the right ones.
-Put the same three facts, a line each, in the message right before the call, and in any message that asks for approval to commit, land, or push.
+To the user, call the repo's own folder that, never "main checkout": VS Code's Source Control shows no such name.
 
 When a change splits into several commits, lay the whole split out first: every subject, and what goes in each.
 The user approves the plan once; after that, stage each piece and put its commit to the prompt in turn.

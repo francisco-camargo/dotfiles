@@ -75,7 +75,7 @@ Until then, run `./install.sh` again after each edit, or the change never reache
 
 `claude/settings.json` holds `PreToolUse` hooks, called gates, that run before a Bash or PowerShell tool call:
 
-- **The git approval gate** asks before a command that adds, rewrites, or drops commits, such as a commit, push, rebase, or pull request, and refuses one that does not open by naming the repo, branch, and worktree.
+- **The git approval gate** asks before a command that adds, rewrites, or drops commits, such as a commit, push, rebase, or pull request, and shows which repo, branch, and worktree a commit, push, or merge lands in.
 - **The sed gate** refuses `sed` edits.
 - **The uv gate** refuses a bare `python` and points to `uv`.
 

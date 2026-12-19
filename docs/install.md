@@ -137,7 +137,7 @@ It never edits that file.
 Consider these each time you set up a machine or pull changes to this repo:
 
 - **The install itself:** run `./install.sh` after `git pull`. Links pick up edits on their own, but copies do not, and a file or skill added since the last install needs a run either way.
-- **Your own skills and scripts:** check that any that commit or push follow the [commit rules](../claude/CLAUDE.md#commits). The [git gate](hooks.md#the-git-approval-gate) refuses a commit that does not name its repo, branch, and worktree, and a script that stages everything can take in another session's files.
+- **Your own skills and scripts:** check that any that commit or push follow the [commit rules](../claude/CLAUDE.md#commits). The [git gate](hooks.md#the-git-approval-gate) shows where a commit lands only when the command starts with `git`, and a script that stages everything can take in another session's files.
 - **Your other repos:** ask Claude to run the [repo-template-check](../claude/skills/repo-template-check/SKILL.md) skill in each one. It shows which shared files are missing or out of date, such as `scripts/lychee.sh`, which the link check needs to pass in a worktree.
 
 ## When settings changes take effect
