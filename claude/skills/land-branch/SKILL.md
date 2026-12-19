@@ -35,16 +35,27 @@ In the worktree:
 
 ## 3. Land it
 
-Ask GitHub whether `main` takes changes only through a pull request:
+Ask GitHub whether `main` takes changes only through a pull request.
+Rulesets and the older branch protection can each require one, and each has its own command:
 
 ```sh
 gh api 'repos/{owner}/{repo}/rules/branches/main' --jq '.[].type'
+gh api 'repos/{owner}/{repo}/branches/main/protection' --jq 'keys[]'
 ```
 
-If it prints `pull_request`, follow [Land by pull request](#land-by-pull-request).
-Otherwise, follow [Land by local merge](#land-by-local-merge).
-That includes a 403, which a private repo on a free plan returns because GitHub enforces no rules there, and a repo with no GitHub remote.
+If the first prints `pull_request` or the second prints `required_pull_request_reviews`, follow [Land by pull request](#land-by-pull-request).
+
+These answers mean that nothing requires one:
+
+- Other output, or none, with no error.
+- "Branch not protected" (404) from the second command.
+- "Upgrade to GitHub Pro" (403), since GitHub enforces no rules on a private repo on a free plan.
+- No GitHub remote.
+
+If both commands say so, follow [Land by local merge](#land-by-local-merge).
+
 On any other error, such as no network or no `gh`, say that you could not check and ask which way to land.
+"Not Found" (404) from the second command is one of these: only an admin of the repo can read its branch protection.
 
 ### Land by pull request
 
