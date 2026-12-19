@@ -124,6 +124,13 @@ expect deny  'in a substitution'                "$a"  'out=$(git commit -m x)' '
 expect deny  'in a quoted substitution'         "$a"  'out="$(git commit -m x 2>&1)"' ''
 expect deny  'in backticks'                     "$a"  'out=`git commit -m x`' ''
 expect deny  'after a heredoc'                  "$a"  $'cat > f <<EOF\nit\'s\nEOF\ngit commit -m x' ''
+expect deny  'after a heredoc, end word with a dash' "$a" $'cat > f <<\'END-MSG\'\nhi\nEND-MSG\ngit push' ''
+expect deny  'after a heredoc, end word with a dot' "$a" $'cat > f <<EOF.txt\nhi\nEOF.txt\ngit push' ''
+expect deny  'after a heredoc that never ends'  "$a"  $'cat > f <<EOF\nhi\ngit push' ''
+expect deny  'after a tab before the end word'  "$a"  $'cat > f <<EOF\n\tEOF\nEOF\ngit push' ''
+expect deny  'after an arithmetic shift'        "$a"  $'x=$((1<<n))\ngit push' ''
+expect deny  'in a heredoc substitution'        "$a"  $'cat <<EOF\n$(git push)\nEOF' ''
+expect deny  'in the first of two heredocs'     "$a"  $'cat <<A - <<\'B\'\n$(git push)\nA\nx\nB' ''
 expect deny  'after an apostrophe in a comment' "$a"  $'# don\'t\ngit commit -m x' ''
 
 # Other commands that put commits on a branch, here or on GitHub.
@@ -147,6 +154,9 @@ expect ask   'a message by heredoc'             "$a"  "$heredoc" "$at_a"
 expect ask   'a message in quotes'              "$a"  "git commit -m 'a; git switch b' && git push" "$at_a"
 expect ask   'a message over several lines'     "$a"  $'git commit -m "Fix\n\ncd elsewhere\ngit push" -- f' "$at_a"
 expect allow 'a file written by heredoc'        "$a"  $'cat > a.md <<EOF\nRun:\ngit commit -m x\nEOF' ''
+expect allow 'a substitution in a quoted heredoc' "$a" $'cat > a.md <<\'E-F\'\n$(git push)\nE-F' ''
+expect allow 'text after a heredoc substitution' "$a" $'cat > a.md <<EOF\n$(date) git push\nEOF' ''
+expect allow 'text after a quoted substitution' "$a"  'echo "$(date) git push"' ''
 expect allow 'a commit in a comment'            "$a"  $'ls # then\n# git commit -m x' ''
 expect allow 'a file named commit-...'          "$a"  'git add -- claude/hooks/commit-location.sh src/push/a.sh' ''
 expect allow 'git status'                      "$a"  'git status' ''
