@@ -118,8 +118,13 @@ expect deny  'over two lines'                   "$a"  $'git \\\ncommit -m x' ''
 expect deny  'after a tab'                      "$a"  $'git\tcommit -m x' ''
 expect deny  'an option with a space in it'     "$a"  'git -c user.name="A B" commit -m x' ''
 expect deny  'quoted git'                       "$a"  '"git" commit -m x' ''
+expect deny  'a quoted verb'                    "$a"  'git "push"' ''
+expect deny  'a verb in single quotes'          "$a"  "git 'commit' -m x" ''
+expect deny  'a quoted verb after git -C'       "$a"  'git -C "../beta two" "push"' "$at_a"
 expect deny  'a path to git'                    "$a"  '/usr/bin/git commit -m x' ''
 expect deny  'under timeout'                    "$a"  'timeout 60 git commit -m x' ''
+expect deny  'under a path to env'              "$a"  '/usr/bin/env git push' ''
+expect deny  'under a path to timeout'          "$a"  '/usr/bin/timeout -k 5 60 git push' ''
 expect deny  'under nohup'                      "$a"  'nohup git commit -m x &' ''
 expect deny  'in an if'                         "$a"  'if true; then git commit -m x; fi' ''
 expect deny  'in a substitution'                "$a"  'out=$(git commit -m x)' ''
@@ -144,6 +149,9 @@ expect deny  'after a redirect'                 "$a"  '>log 2>&1 git push' ''
 expect ask   'after a cd that hides errors'     "$a"  'cd sub 2>/dev/null && git push' "$at_a"
 expect deny  'in a case with no space'          "$a"  'case x in x)git push;; esac' ''
 expect deny  'through find'                     "$a"  'find . -exec git push \;' ''
+expect deny  'GIT_DIR exported first'           "$a"  'export GIT_DIR=../x/.git; git commit -m x' "$at_a"
+expect deny  'GIT_WORK_TREE exported by name'   "$a"  'GIT_WORK_TREE=../x && export A=1 GIT_WORK_TREE && git commit -m x' "$at_a"
+expect ask   'another git variable exported'    "$a"  'export GIT_PAGER=cat; git commit -m x' "$at_a"
 expect deny  'git-dir set after a space'        "$a"  'git --git-dir ../x/.git push' "$at_a"
 expect deny  'push from a bare repo'            "$tmp/bare.git" 'git push' ''
 expect ask   'push from a bare repo, named'     "$tmp/bare.git" 'git push' "$(at bare.git main none)"
@@ -162,6 +170,8 @@ expect ask   'gh pr merge, named'               "$a"  'gh pr merge 12 --squash' 
 expect ask   'gh pr merge in a named repo'      "$a"  'gh pr merge 12 --repo me/other' ''
 expect ask   'gh with the repo first'           "$a"  'gh -R me/other pr merge 3' ''
 expect ask   'gh pr with the repo first'        "$a"  'gh pr --repo me/other merge 3' ''
+expect deny  'quoted gh'                        "$a"  '"gh" pr create --fill' ''
+expect deny  'gh with a quoted command'         "$a"  'gh "pr" "create" --fill' ''
 expect allow 'gh pr view'                       "$a"  'gh pr view 12' ''
 
 # Commands that rewrite or drop commits.
@@ -182,6 +192,8 @@ expect deny  'reset --hard inside bash -c'      "$a"  "bash -c 'git reset --hard
 expect deny  'reset to another commit'          "$a"  'git reset HEAD~1 > /dev/null' ''
 expect deny  'reset to a quoted commit'         "$a"  "git reset -q 'HEAD~1'" ''
 expect deny  'reset to a branch elsewhere'      "$tmp" 'git -C alpha reset topic~1' ''
+expect deny  'reset to a commit, then --'       "$a"  'git reset HEAD~1 --' ''
+expect deny  'reset to a commit, then -- and a redirect' "$a" 'git reset HEAD~1 -- 2>&1' ''
 expect deny  'reset to a substitution'          "$a"  'git reset $(git merge-base main topic)' ''
 expect deny  'reset to backticks'               "$a"  'git reset `git merge-base main topic`' ''
 expect deny  'reset to a variable'              "$a"  'git reset "$old"' ''
@@ -190,6 +202,7 @@ expect allow 'reset of a file'                  "$a"  'git reset notes.md 2>&1' 
 expect allow 'reset of a file after --'         "$a"  'git reset -q HEAD -- notes.md' ''
 expect allow 'reset of a file from a commit'    "$a"  'git reset HEAD~1 notes.md' ''
 expect deny  'branch -D with no location'       "$a"  'git branch -D topic' ''
+expect deny  'branch with a quoted -D'          "$a"  'git branch "-D" topic' ''
 expect deny  'branch -f with no location'       "$a"  'git branch -f topic HEAD~1' ''
 expect deny  'branch --delete --force'          "$a"  'git branch --delete --force topic' ''
 expect allow 'branch -d'                        "$a"  'git branch -d topic' ''
@@ -208,6 +221,9 @@ expect allow 'text after a heredoc substitution' "$a" $'cat > a.md <<EOF\n$(date
 expect allow 'text after a quoted substitution' "$a"  'echo "$(date) git push"' ''
 expect allow 'a commit in a comment'            "$a"  $'ls # then\n# git commit -m x' ''
 expect allow 'a file named commit-...'          "$a"  'git add -- claude/hooks/commit-location.sh src/push/a.sh' ''
+expect ask   'a message of one quoted verb'     "$a"  'git commit -m "push"' "$at_a"
+expect allow 'a quoted search for a verb'       "$a"  'git log --grep "push"' ''
+expect allow 'an export of GIT_DIR alone'       "$a"  'export GIT_DIR=../x/.git; git status' ''
 expect allow 'git status'                      "$a"  'git status' ''
 expect allow 'git log about commits'            "$a"  'git log --grep commit' ''
 expect allow 'git stash push'                   "$a"  'git stash push -u -m x' ''
@@ -219,6 +235,10 @@ expect allow 'a folder with no repo'            "$tmp/plain" 'git commit -m x' '
 tool=PowerShell
 expect ask   'PowerShell, named'                "$a"  'git commit -m x' "$at_a"
 expect deny  'PowerShell, a quoted path to git' "$a"  '& "C:\Program Files\Git\bin\git.exe" commit -m x' ''
+expect deny  'PowerShell, a quoted verb'        "$a"  'git "push"' ''
+expect deny  'PowerShell, GIT_DIR set'          "$a"  '$env:GIT_DIR = "../x/.git"; git commit -m x' "$at_a"
+expect deny  'PowerShell, GIT_DIR set in braces' "$a" '${env:GIT_DIR}="../x/.git"; git commit -m x' "$at_a"
+expect deny  'PowerShell, GIT_DIR set as an item' "$a" 'Set-Item env:GIT_DIR ../x/.git; git commit -m x' "$at_a"
 expect deny  'PowerShell, over two lines'       "$a"  $'git `\ncommit -m x' ''
 expect deny  'PowerShell, in a tight block'     "$a"  'if ($?) {git push}' ''
 expect deny  'PowerShell, in a block after )'   "$a"  'if ($?){git push}' ''

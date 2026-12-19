@@ -23,7 +23,8 @@ IFS= read -r -d '' payload || true
 # Most calls stop here, before starting any other process.
 case "$payload" in
   *git*commit*|*git*push*|*git*merge*|*git*revert*|*git*cherry-pick*) ;;
-  *git*rebase*|*git*' am'*|*git*pull*|*git*reset*|*git*branch*|*gh*' pr '*) ;;
+  *git*rebase*|*git*[\ \"\']am*|*git*pull*|*git*reset*|*git*branch*) ;;
+  *gh*pr*create*|*gh*pr*merge*) ;;
   *) exit 0 ;;
 esac
 
@@ -92,16 +93,22 @@ verbs='commit|push|merge|revert|cherry-pick|rebase|am|pull|reset|branch'
 risky="commit|push|merge|revert|cherry-pick|rebase|am|pull|reset[[:space:]]+(.*[[:space:]])?--(hard|soft|mixed|keep|merge)|branch[[:space:]]+(.*[[:space:]])?-([A-Za-z]*[DfMC]|-force)"
 part="(\"[^\"]*\"|'[^']*'|[^[:space:]\"'])"
 arg="($part+)"
-git_re="^(\"([^\"]*[/\\])?git(\.exe)?\"|'([^']*[/\\])?git(\.exe)?'|([^[:space:]\"']*[/\\])?git(\.exe)?)(([[:space:]]+(-[Cc][[:space:]]+$arg|-$part+))*)([[:space:]]+([a-z][a-z-]*)(.*))?$"
+git_re="^(\"([^\"]*[/\\])?git(\.exe)?\"|'([^']*[/\\])?git(\.exe)?'|([^[:space:]\"']*[/\\])?git(\.exe)?)(([[:space:]]+(-[Cc][[:space:]]+$arg|-$part+))*)([[:space:]]+[\"']?([a-z][a-z-]*)[\"']?(.*))?$"
 gh_opts="([[:space:]]+(-R|--repo)[[:space:]]+$arg|[[:space:]]+-$part+)*"
 gh_re="^([^[:space:]]*[/\])?gh(\.exe)?$gh_opts[[:space:]]+pr$gh_opts[[:space:]]+(create|merge)([[:space:]].*)?$"
 dash_c_re="[[:space:]]-C[[:space:]]+$arg(.*)$"
 # Words that can stand before the command a step runs.
 prefix_re="^(then|do|else|elif|if|while|until|!|\{|[0-9]*[<>]+[&|]?[[:space:]]*$part+|[A-Za-z_][A-Za-z0-9_]*=$part*)[[:space:]]+(.*)$"
-wrapper_re='^(time|command|exec|env|nohup|sudo|nice|timeout)[[:space:]]+(.*)$'
+wrapper_re='^([^[:space:]"]*/)?(time|command|exec|env|nohup|sudo|nice|timeout)[[:space:]]+(.*)$'
 option_re='^(-[^[:space:]]*)[[:space:]]+(.*)$'
 word_re="^$arg[[:space:]]+(.*)$"
 tail_redirect_re="^(.*[^[:space:]])[[:space:]]+[0-9]*[<>]+&?[[:space:]]*$part+$"
+# Setting one of these points git at another repo, in bash or in PowerShell.
+repo_var='(GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE|GIT_NAMESPACE)'
+export_re="^(export|declare|typeset)[[:space:]](.*[[:space:]])?$repo_var([=[:space:]].*)?$"
+ps_env_re="(^|[^A-Za-z_])[Ee][Nn][Vv]:$repo_var([^A-Za-z_]|$)"
+# The first quotes in a gh command, around a plain word.
+quoted_gh_re="^([\"']?gh[^\"']*)?[\"']([A-Za-z-]+)[\"'](.*)$"
 # These git options may take their value after a space rather than an "=".
 spaced_re='^([^[:space:]]*git(\.exe)?[[:space:]](.*[[:space:]])?--(git-dir|work-tree|namespace))[[:space:]]+(.*)$'
 cut_short_re='^([^[:space:]]*[/\])?git(\.exe)?([[:space:]]+-[^[:space:]]+)*[[:space:]]+-[Cc][[:space:]]+[^[:space:]]*$'
@@ -136,22 +143,23 @@ skip_options() {
 # True when `git reset $1`, run in folder $2, moves the branch or overwrites
 # files, rather than only unstaging some.
 reset_moves() {
-  local rest="$1" word commit="" count=0
+  local rest="$1" word commit="" count=0 files=0
   while [[ "$rest" =~ ^[[:space:]]+$arg(.*)$ ]]; do
     word="${BASH_REMATCH[1]}"
     rest="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}"
+    word="${word//[\"\']/}"
     case "$word" in
       --hard|--soft|--keep|--merge) return 0 ;;
-      --) return 1 ;;
+      --) files=1 ;;
       -*) ;;
       *[\<\>]|*[\<\>]'&') [[ ! "$rest" =~ ^[[:space:]]+$arg(.*)$ ]] || rest="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}" ;;
       *[\<\>]*) ;;
-      *) count=$((count + 1)); commit="$word" ;;
+      *) [ "$files" -eq 0 ] || return 1
+         count=$((count + 1)); commit="$word" ;;
     esac
   done
   # After a commit come files, and then git resets only those.
   [ "$count" -eq 1 ] || return 1
-  commit="${commit//[\"\']/}"
   case "$commit" in HEAD|@) return 1 ;; *'$'*) return 0 ;; esac
   [ -z "$doubt" ] || return 0
   git -C "$2" rev-parse --verify -q "$commit^{commit}" >/dev/null 2>&1
@@ -169,7 +177,7 @@ changes_history() {
     # This adds only commits that GitHub already has.
     pull) case "$2 " in *' --ff-only '*) return 1 ;; esac ;;
     reset) reset_moves "$2" "$3" || return 1 ;;
-    branch) [[ "$2" =~ [[:space:]]-([A-Za-z]*[DfMC][A-Za-z]*|-force)([[:space:]]|$) ]] || return 1 ;;
+    branch) [[ "${2//[\"\']/}" =~ [[:space:]]-([A-Za-z]*[DfMC][A-Za-z]*|-force)([[:space:]]|$) ]] || return 1 ;;
   esac
 }
 
@@ -208,12 +216,15 @@ while IFS= read -r step; do
       case "${BASH_REMATCH[1]}" in GIT_*=*) doubt="it sets ${BASH_REMATCH[1]%%=*}" ;; esac
       step="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}"
     elif [[ "$step" =~ $wrapper_re ]]; then
-      step="${BASH_REMATCH[2]}"
-      skip_options "${BASH_REMATCH[1]}"
+      step="${BASH_REMATCH[3]}"
+      skip_options "${BASH_REMATCH[2]}"
     else
       break
     fi
   done
+  case "$step" in
+    gh*|[\"\']gh*) while [[ "$step" =~ $quoted_gh_re ]]; do step="${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}"; done ;;
+  esac
   while [[ "$step" =~ $spaced_re ]]; do step="${BASH_REMATCH[1]}=${BASH_REMATCH[5]}"; done
 
   if [ "$step" = "(" ]; then
@@ -264,6 +275,8 @@ while IFS= read -r step; do
       *) [ -z "$doubt" ] || unsure "$doubt"
          aim "$dir" ;;
     esac
+  elif [[ "$step" =~ $export_re || "$step" =~ $ps_env_re ]]; then
+    doubt="it sets the repo by hand"
   elif [[ "$step" =~ $cut_short_re ]]; then
     cut_short=1
   elif [[ "$step" =~ $shell_re ]]; then
