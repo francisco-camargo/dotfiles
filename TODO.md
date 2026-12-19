@@ -12,7 +12,6 @@ Delete an item once it is done, along with its plan.
 
 ## Small tasks
 
-- Turn on private vulnerability reporting, which [SECURITY.md](SECURITY.md) sends reports through; [repo-template's README](https://github.com/francisco-camargo/repo-template#use-it) has the command.
 - Delete the copy of `md-to-pdf` another repo keeps, as [Skill scope, and duplicates](README.md#skill-scope-and-duplicates) says to.
 - As each item lands, replace the matching part of [francisco-camargo](https://github.com/francisco-camargo/francisco-camargo)'s notes with a link here: the ssh-agent block and git credentials, VS Code settings, and the WSL fixes.
 
