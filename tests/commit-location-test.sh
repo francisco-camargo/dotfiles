@@ -67,7 +67,7 @@ expect() {
 }
 
 # The location is right.
-expect ask   'main checkout, named'             "$a"  'git commit -m x' "$at_a"
+expect ask   'repo folder, named'               "$a"  'git commit -m x' "$at_a"
 expect ask   'worktree, named'                  "$wt" 'git commit -m x' "$at_wt"
 expect ask   'detached head, named'             "$b"  'git commit -m x' "$at_b"
 expect ask   'a subfolder is still the repo'    "$a/sub" 'git commit -m x' "$at_a"

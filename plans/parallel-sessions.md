@@ -25,18 +25,18 @@ If the built-in support covers starting and cleaning up, the work below is a con
 Tried in a scratch repo on another machine:
 
 - VS Code's Source Control view lists a worktree as a child row under its repo, with its own Staged Changes and diff, once `git.detectWorktrees` is true. That setting defaults to false.
-- A worktree under `.claude/worktrees/` shows as untracked in the main checkout, so every repo needs that path ignored.
+- A worktree under `.claude/worktrees/` shows as untracked in the repo folder, so every repo needs that path ignored.
 
 Tried on 2026-12-18 in a scratch repo on this machine, by moving a running VS Code session in with `EnterWorktree`:
 
 - The worktree goes in `.claude/worktrees/<name>/`, on a new branch `worktree-<name>`. The repo had no remote, so it branched from local `main`; the `worktree.baseRef` setting defaults to `fresh`, which branches from `origin/<default-branch>`.
-- Claude Code adds nothing to an ignore file. The global `git/ignore` keeps the folder out of the main checkout's changes.
+- Claude Code adds nothing to an ignore file. The global `git/ignore` keeps the folder out of the repo folder's changes.
 - `git worktree list` marks the worktree `locked` while a session is in it.
-- The worktree shows as a child row in Source Control, with its own branch, commit box, and changes; the main checkout's row stays clean.
+- The worktree shows as a child row in Source Control, with its own branch, commit box, and changes; the repo folder's row stays clean.
 - Pre-commit hooks run in the worktree, from the shared `.git/hooks`.
-- A session in a worktree refuses git commands aimed at the main checkout, such as `git -C <main> status`. Landing has to leave the worktree before it touches `main`.
+- A session in a worktree refuses git commands aimed at the repo folder, such as `git -C <main> status`. Landing has to leave the worktree before it touches `main`.
 - `ExitWorktree` with `remove` refuses while the branch has uncommitted files or commits not on `main`, and lists them; it deletes them only when told to discard. A clean remove deletes the worktree and its branch, and leaves an empty `.claude/worktrees/`.
-- A `.worktreeinclude` at the repo root copies the ignored files it lists, such as `.env`, into a new worktree, even when the `.worktreeinclude` itself is uncommitted. The copies are plain files, so an edit in the worktree does not reach the main checkout.
+- A `.worktreeinclude` at the repo root copies the ignored files it lists, such as `.env`, into a new worktree, even when the `.worktreeinclude` itself is uncommitted. The copies are plain files, so an edit in the worktree does not reach the repo folder.
 - `.claude/settings.local.json` is copied into every new worktree, whether `.worktreeinclude` lists it or not.
 - Ignored copies do not stop a remove: `ExitWorktree` deleted a worktree holding them with no prompt.
 
@@ -45,9 +45,9 @@ This machine has no `claude` on `PATH`; the VS Code extension's bundled `claude.
 
 - `-w` refuses to start in a folder whose trust dialog has not been accepted. Run `claude` there once and accept it first.
 - A session started in a worktree obeys the permission rules in the copied `.claude/settings.local.json`: it refused a command that file denies. A session moved in with `EnterWorktree` keeps the settings it loaded at launch instead.
-- A session in a worktree uses the main checkout's project memory, `~/.claude/projects/<main checkout>/memory/`, so what it saves outlives the worktree.
+- A session in a worktree uses the repo folder's project memory, `~/.claude/projects/<repo folder>/memory/`, so what it saves outlives the worktree.
 - Ending a session in an unchanged worktree removes the worktree and its branch without asking.
-- Ending one with uncommitted changes asks whether to keep or remove the worktree, with keep chosen by default. Remove deletes the worktree, its branch, and the changes, and leaves the main checkout untouched.
+- Ending one with uncommitted changes asks whether to keep or remove the worktree, with keep chosen by default. Remove deletes the worktree, its branch, and the changes, and leaves the repo folder untouched.
 
 Tried the same day from the VS Code extension's panel, version 2.1.352:
 
@@ -59,7 +59,7 @@ Tried the same day from the VS Code extension's panel, version 2.1.352:
 ## Committing in a shared tree
 
 Sessions that share one working tree share one index, so one session's `git commit` takes the files another staged.
-A worktree per session fixes that, but a session started in the main checkout still shares it, so these rules hold in every session:
+A worktree per session fixes that, but a session started in the repo folder still shares it, so these rules hold in every session:
 
 - A session runs `git status` before committing, and stops if files it did not touch are staged.
 - A session commits by path, `git commit -m "..." -- <paths>`, so the commit takes only its own files. Git then reads them from disk, not from the index, so the session first checks that they hold no unstaged edits.
@@ -83,7 +83,7 @@ The [git approval gate](../docs/hooks.md#the-git-approval-gate) asks before the 
 
 - **Shared files:** two sessions that both edit `TODO.md` or one plan will conflict at landing. One plan per session keeps most work apart; `TODO.md` edits stay small and rebase cleanly.
 - **Per-worktree setup:** each worktree needs its own `.venv` (`uv sync`) and any other ignored build output.
-- **This repo's install:** `install.sh` run from a worktree would point `~/.claude/` at the worktree's files, so it refuses. Run it from the main checkout.
+- **This repo's install:** `install.sh` run from a worktree would point `~/.claude/` at the worktree's files, so it refuses. Run it from the repo folder.
 - **Link check:** the `lychee` hook fails on a commit of Markdown from a worktree, unless the repo has repo-template's `scripts/lychee.sh`.
 - **Windows path length:** a worktree nested under `.claude/worktrees/` lengthens every path in it.
 
@@ -101,7 +101,7 @@ The [git approval gate](../docs/hooks.md#the-git-approval-gate) asks before the 
 - [x] Gate commits, pushes, merges, and pull requests on naming the repo, branch, and worktree.
 - [x] Have `land-branch` ask GitHub whether `main` needs a pull request, and open one where it does, as in francisco-camargo.
 - [ ] Copy repo-template's link check fix into each repo that still lacks it; `repo-template-check` finds them.
-- [ ] Run `git pull` and `./install.sh` on each other machine. Without the install, the git gate's script is missing there.
+- [ ] Run `git pull` and `./install.sh` on each other machine. Without the install, the gates' scripts are missing there, and each session says so.
 - [ ] On the machine that holds them, fit the weekly-recap, period-recap, fix-line-endings, and teams-recap-notes skills to the commit rules: name the location, and commit by path. fix-line-endings runs `git add --renormalize .`, which stages the whole repo.
 
 ## Docs to update
@@ -121,4 +121,4 @@ None.
 
 ## Done when
 
-Two sessions worked on this repo at once, each in its own worktree that showed as its own row in VS Code's Source Control view, and both landed on `main` with no stray files, worktrees, or branches left: `git worktree list` shows only the main checkout and `git branch` shows only `main`.
+Two sessions worked on this repo at once, each in its own worktree that showed as its own row in VS Code's Source Control view, and both landed on `main` with no stray files, worktrees, or branches left: `git worktree list` shows only the repo folder and `git branch` shows only `main`.
