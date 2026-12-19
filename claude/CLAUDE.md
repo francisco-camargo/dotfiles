@@ -152,6 +152,7 @@ Do not stop to ask first, and do not print the diff: the staged change is there 
 Run `git commit`, `push`, and `merge` each as its own command that starts with `git`, with any `cd` in an earlier call.
 A hook then puts the repo, branch, and worktree on top of the command, so the user sees where it lands.
 Do not write those lines yourself.
+Send each of these commands in a response of its own, once you have seen the result of the call before it: auto mode can refuse other calls sent alongside one, and the command then runs in the wrong folder.
 
 To the user, call the repo's own folder that, never "main checkout": VS Code's Source Control shows no such name.
 

@@ -77,6 +77,13 @@ In the repo's own folder, the last line reads `# Worktree: none`, and the repo's
 The location goes in the command because VS Code's prompt always shows that, with its lines kept apart.
 It shows a hook's own message on some prompts, but left it out on commits that a `permissions.ask` rule also matched.
 
+### It needs a response of its own
+
+The hook changes the command after auto mode has reviewed it.
+Auto mode then drops its review of the other calls Claude sent in the same response, and can refuse them.
+When it refused a `cd` this way, the merge and push sent after it ran in the repo the session was still in.
+So `claude/CLAUDE.md` tells Claude to send each commit, push, and merge in a response of its own.
+
 ### It does not follow shell syntax
 
 The hook labels a command that starts with `git commit`, `git push`, or `git merge`, and looks up the folder the session is in.
