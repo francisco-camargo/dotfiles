@@ -4,9 +4,9 @@
 # It refuses one unless the command opens with comment lines saying where it
 # runs, which the approval prompt shows:
 #
-#   # Repo: <folder of the main checkout>
+#   # Repo: <the repo's folder>
 #   # Branch: <branch>
-#   # Worktree: <name, or "main checkout">
+#   # Worktree: <name, or "none" in the repo's own folder>
 #
 # It asks git for the real values, so a wrong location is refused too. Where
 # it cannot tell which folder the command runs in, it refuses and says why.
@@ -199,7 +199,7 @@ facts="$(git -C "$target" rev-parse --path-format=absolute \
 
 if [ "$git_dir" = "$common" ]; then
   repo="${top##*/}"
-  worktree="main checkout"
+  worktree="none"
 else
   # A worktree of a bare repo has no checkout folder to name.
   case "$common" in */.git) repo="${common%/.git}" ;; *) repo="$common" ;; esac

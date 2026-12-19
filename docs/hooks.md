@@ -71,7 +71,7 @@ The gate refuses a command unless it opens with comment lines like these:
 # Worktree: fix-links
 ```
 
-Outside a worktree, the last line reads `# Worktree: main checkout`.
+In the repo's own folder, the last line reads `# Worktree: none`, and the repo's row in Source Control is the one to look at.
 The gate asks git for the real values, so it refuses a wrong location as well as a missing one.
 The refusal gives the right lines, and Claude runs the command again with them.
 

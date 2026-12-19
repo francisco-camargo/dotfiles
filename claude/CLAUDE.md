@@ -153,10 +153,13 @@ Before every commit, name where it lands, so the user can find its row in VS Cod
 Open every `git commit`, `push`, `merge`, `revert`, and `cherry-pick`, and every `gh pr create` and `merge`, with these comment lines, in this order:
 
 ```sh
-# Repo: <folder of the main checkout>
+# Repo: <the repo's folder, never the worktree's>
 # Branch: <branch>
-# Worktree: <its folder name, or "main checkout">
+# Worktree: <its folder name, or "none" in the repo's own folder>
 ```
+
+With `none`, the user looks at the repo's row; otherwise, at the worktree's row beneath it.
+To the user, call the repo's own folder that, never "main checkout": Source Control shows no such name.
 
 A hook refuses the call when a line is missing or wrong, and gives the right ones.
 Put the same three facts, a line each, in the message right before the call, and in any message that asks for approval to commit, land, or push.

@@ -32,9 +32,9 @@ b="$tmp/beta two"
 wt="$a/.claude/worktrees/wt"
 
 at() { printf '# Repo: %s\n# Branch: %s\n# Worktree: %s' "$1" "$2" "$3"; }
-at_a="$(at alpha main 'main checkout')"
+at_a="$(at alpha main none)"
 at_wt="$(at alpha topic wt)"
-at_b="$(at 'beta two' "detached at $(git -C "$b" rev-parse --short HEAD)" 'main checkout')"
+at_b="$(at 'beta two' "detached at $(git -C "$b" rev-parse --short HEAD)" none)"
 
 json() {
   local s="$1"
@@ -74,17 +74,17 @@ expect ask   'push, named'                      "$a"  'git push' "$at_a"
 # The location is missing or wrong.
 expect deny  'no location'                      "$a"  'git commit -m x' ''
 case "$out" in
-  *'# Repo: alpha\n# Branch: main\n# Worktree: main checkout'*) echo 'ok      ...and the refusal gives the right one' ;;
+  *'# Repo: alpha\n# Branch: main\n# Worktree: none'*) echo 'ok      ...and the refusal gives the right one' ;;
   *) printf 'FAIL    ...and the refusal gives the right one: %s\n' "$out"; failed=1 ;;
 esac
 expect deny  'push with no location'            "$a"  'git push' ''
-expect deny  'wrong repo'                       "$a"  'git commit -m x' "$(at beta main 'main checkout')"
-expect deny  'wrong branch'                     "$a"  'git commit -m x' "$(at alpha topic 'main checkout')"
-expect deny  'main checkout named in a worktree' "$wt" 'git commit -m x' "$(at alpha topic 'main checkout')"
-expect deny  'location all on one line'         "$a"  'git commit -m x' '# Repo: alpha Branch: main Worktree: main checkout'
+expect deny  'wrong repo'                       "$a"  'git commit -m x' "$(at beta main none)"
+expect deny  'wrong branch'                     "$a"  'git commit -m x' "$(at alpha topic none)"
+expect deny  'no worktree named, but in one'    "$wt" 'git commit -m x' "$(at alpha topic none)"
+expect deny  'location all on one line'         "$a"  'git commit -m x' '# Repo: alpha Branch: main Worktree: none'
 expect deny  'location only in the message'     "$a"  "git commit -m '$at_a'" ''
 expect deny  'location below the commit'        "$a"  "git commit -m x"$'\n'"$at_a" ''
-expect deny  'lines out of order'               "$a"  'git commit -m x' $'# Branch: main\n# Repo: alpha\n# Worktree: main checkout'
+expect deny  'lines out of order'               "$a"  'git commit -m x' $'# Branch: main\n# Repo: alpha\n# Worktree: none'
 
 # The command changes folder first.
 expect ask   'cd, then commit, named'           "$a"  'cd "../beta two" && git commit -m x' "$at_b"
