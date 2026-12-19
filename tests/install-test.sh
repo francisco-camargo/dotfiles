@@ -8,6 +8,8 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+# Set, it would send the install to the real ~/.config.
+unset XDG_CONFIG_HOME
 home="$tmp/home"
 failed=0
 
