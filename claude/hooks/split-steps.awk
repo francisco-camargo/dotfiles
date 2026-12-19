@@ -30,7 +30,9 @@ function open_sub(how, math) {
 function close_sub() {
   out()
   print ")"
-  if (depth > 0) depth--
+  # A ")" that closes nothing ends a case pattern, and a command follows it.
+  if (depth == 0) return
+  depth--
   # Text after a substitution inside quotes is no command: the dot says so.
   buf = quoted[depth] ? "\002." : "\002"
 }
@@ -99,6 +101,12 @@ END {
       e = index(substr(s, i), "\n" d "@")
       buf = buf "@"
       i = e ? i + e + 2 : n + 1
+    } else if (ps && c == "<" && d == "#") {
+      e = index(substr(s, i), "#>")
+      i = e ? i + e + 1 : n + 1
+    } else if (ps && c == "{" && buf !~ /[$@]$/) {
+      out()
+      i++
     } else if (c == "'") {
       ansi = !ps && buf ~ /\$$/
       buf = buf c
@@ -135,6 +143,10 @@ END {
       out()
       i++
       if (pending) skip_bodies()
+    } else if ((c == "&" || c == "|") && buf ~ /[<>]$/) {
+      # Part of a redirect, as in 2>&1 or >|.
+      buf = buf c
+      i++
     } else if (c == ";" || c == "&" || c == "|") {
       out()
       i++

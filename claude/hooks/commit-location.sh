@@ -57,6 +57,7 @@ unsure() {
 # Set $dir to where `cd $1` leads from $dir, or fail.
 enter() {
   local to="$1"
+  while [[ "$to" =~ $tail_redirect_re ]]; do to="${BASH_REMATCH[1]}"; done
   case "$to" in
     \"*\") to="${to#\"}"; to="${to%\"}" ;;
     \'*\') to="${to#\'}"; to="${to%\'}" ;;
@@ -87,15 +88,45 @@ verbs='commit|push|merge|revert|cherry-pick'
 part="(\"[^\"]*\"|'[^']*'|[^[:space:]\"'])"
 arg="($part+)"
 git_re="^(\"([^\"]*[/\\])?git(\.exe)?\"|'([^']*[/\\])?git(\.exe)?'|([^[:space:]\"']*[/\\])?git(\.exe)?)(([[:space:]]+(-[Cc][[:space:]]+$arg|-$part+))*)([[:space:]]+([a-z][a-z-]*)(.*))?$"
-gh_re='^([^[:space:]]*[/\])?gh(\.exe)?[[:space:]]+pr[[:space:]]+(create|merge)([[:space:]].*)?$'
+gh_opts="([[:space:]]+(-R|--repo)[[:space:]]+$arg|[[:space:]]+-$part+)*"
+gh_re="^([^[:space:]]*[/\])?gh(\.exe)?$gh_opts[[:space:]]+pr$gh_opts[[:space:]]+(create|merge)([[:space:]].*)?$"
 dash_c_re="[[:space:]]-C[[:space:]]+$arg(.*)$"
 # Words that can stand before the command a step runs.
-prefix_re="^(then|do|else|elif|if|while|until|!|\{|time|command|exec|env|nohup|sudo|nice|timeout([[:space:]]+-[^[:space:]]+)*[[:space:]]+[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=$part*)[[:space:]]+(.*)$"
+prefix_re="^(then|do|else|elif|if|while|until|!|\{|[0-9]*[<>]+[&|]?[[:space:]]*$part+|[A-Za-z_][A-Za-z0-9_]*=$part*)[[:space:]]+(.*)$"
+wrapper_re='^(time|command|exec|env|nohup|sudo|nice|timeout)[[:space:]]+(.*)$'
+option_re='^(-[^[:space:]]*)[[:space:]]+(.*)$'
+word_re="^$arg[[:space:]]+(.*)$"
+tail_redirect_re="^(.*[^[:space:]])[[:space:]]+[0-9]*[<>]+&?[[:space:]]*$part+$"
+# These git options may take their value after a space rather than an "=".
+spaced_re='^([^[:space:]]*git(\.exe)?[[:space:]](.*[[:space:]])?--(git-dir|work-tree|namespace))[[:space:]]+(.*)$'
 cut_short_re='^([^[:space:]]*[/\])?git(\.exe)?([[:space:]]+-[^[:space:]]+)*[[:space:]]+-[Cc][[:space:]]+[^[:space:]]*$'
 cd_re='^(cd|chdir|sl|Set-Location)([[:space:]]+(.*))?$'
-shell_re="^([^[:space:]]*/)?((bash|sh|zsh|pwsh|powershell)(\.exe)?[[:space:]](.*[[:space:]])?-[A-Za-z]*[Cc]([a-z]*)?|cmd(\.exe)?[[:space:]]+/[Cc]|eval|xargs)[[:space:]](.*[^[:alnum:]_-])?git(\.exe)?[^[:alnum:]_-](.*[^[:alnum:]_./-])?($verbs)([^[:alnum:]_./-]|$)"
+shell_re="^([^[:space:]]*/)?((bash|sh|zsh|pwsh|powershell)(\.exe)?[[:space:]](.*[[:space:]])?-[A-Za-z]*[Cc]([a-z]*)?|cmd(\.exe)?[[:space:]]+/[Cc]|eval|xargs|find[[:space:]].*-(exec|ok)(dir)?|Start-Process|saps)[[:space:]](.*[^[:alnum:]_-])?git(\.exe)?[^[:alnum:]_-](.*[^[:alnum:]_./-])?($verbs)([^[:alnum:]_./-]|$)"
 
 approve="This needs your explicit approval (user settings policy)."
+
+# Drop the options of the wrapper $1 from the front of $step, along with the
+# value of each option that takes one, so that the command it runs comes first.
+skip_options() {
+  local option
+  while [[ "$step" =~ $option_re ]]; do
+    option="${BASH_REMATCH[1]}"
+    step="${BASH_REMATCH[2]}"
+    case "$1 $option" in
+      'env -C'*|'env --chdir'*|'sudo -D'*|'sudo --chdir'*) doubt="it changes folder with '$1 $option'" ;;
+    esac
+    case "$1 $option" in
+      'sudo -'[ugpChrRtTUD]|'sudo --'user|'sudo --'group|'sudo --'chdir|'nice -n'|'nice --adjustment'|\
+      'env -'[uC]|'env --unset'|'env --chdir'|'timeout -'[ks]|'timeout --signal'|'timeout --kill-after'|\
+      'exec -a'|'time -f'|'time -o')
+        [[ ! "$step" =~ $word_re ]] || step="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}" ;;
+    esac
+  done
+  # What is left of timeout starts with how long to wait.
+  if [ "$1" = timeout ] && [[ "$step" =~ $word_re ]]; then
+    step="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}"
+  fi
+}
 
 # Record the folder a commit or push runs in.
 aim() {
@@ -127,10 +158,18 @@ while IFS= read -r step; do
 
   step="${step#"${step%%[![:space:]]*}"}"
   step="${step%"${step##*[![:space:]]}"}"
-  while [[ "$step" =~ $prefix_re ]]; do
-    case "${BASH_REMATCH[1]}" in GIT_*=*) doubt="it sets ${BASH_REMATCH[1]%%=*}" ;; esac
-    step="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}"
+  while :; do
+    if [[ "$step" =~ $prefix_re ]]; then
+      case "${BASH_REMATCH[1]}" in GIT_*=*) doubt="it sets ${BASH_REMATCH[1]%%=*}" ;; esac
+      step="${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}"
+    elif [[ "$step" =~ $wrapper_re ]]; then
+      step="${BASH_REMATCH[2]}"
+      skip_options "${BASH_REMATCH[1]}"
+    else
+      break
+    fi
   done
+  while [[ "$step" =~ $spaced_re ]]; do step="${BASH_REMATCH[1]}=${BASH_REMATCH[5]}"; done
 
   if [ "$step" = "(" ]; then
     stack+=("$dir")
@@ -175,7 +214,7 @@ while IFS= read -r step; do
     esac
   elif [[ "$step" =~ $gh_re ]]; then
     # Told which repo to use, gh shows it in the command and ignores the folder.
-    case "${BASH_REMATCH[4]}" in
+    case "$step" in
       *' -R'*|*' --repo'*) elsewhere=1 ;;
       *) [ -z "$doubt" ] || unsure "$doubt"
          aim "$dir" ;;
@@ -192,12 +231,16 @@ if [ -z "$target" ]; then
   exit 0
 fi
 
-# With no repo there, git itself will refuse.
+# A bare repo has no checkout, so its own folder stands for one. With no repo
+# there at all, git itself will refuse.
 facts="$(git -C "$target" rev-parse --path-format=absolute \
-  --show-toplevel --git-dir --git-common-dir 2>/dev/null)" || exit 0
+  --show-toplevel --git-dir --git-common-dir 2>/dev/null)" ||
+  facts="$(git -C "$target" rev-parse --path-format=absolute \
+    --git-common-dir --git-common-dir --git-common-dir 2>/dev/null)" || exit 0
 { IFS= read -r top; IFS= read -r git_dir; IFS= read -r common; } <<< "$facts"
 
 if [ "$git_dir" = "$common" ]; then
+  top="${top%/.git}"
   repo="${top##*/}"
   worktree="none"
 else

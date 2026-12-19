@@ -93,7 +93,16 @@ For a push, the lines name the branch checked out there; a command that pushes a
 A commit message or a file that mentions `git push` is text, and does not set off the gate.
 Matching the words anywhere in the command did, and prompted for staging a file named `commit-location.sh`.
 
-The cost is that the gate misses git run from inside another program, such as a Python script.
+The cost is that the gate misses git run where it does not look:
+
+- inside another program or a script file
+- through an alias or a variable, such as `$g push`
+- through GitHub's API, as in `gh api`
+
+It also leaves out other commands that can add commits to a branch: `git pull`, `git am`, and `git rebase`.
+
+A heredoc whose end word has no quotes is the exception to text being text: the shell runs any `$(...)` in it, so the gate reads those.
+Quote the end word, as in `<<'EOF'`, when the text holds backticks.
 
 ### It lives in a script
 

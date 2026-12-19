@@ -26,6 +26,7 @@ done
 mkdir "$tmp/alpha/sub" "$tmp/plain"
 git -C "$tmp/alpha" worktree add -q -b topic "$tmp/alpha/.claude/worktrees/wt" 2>/dev/null
 git -C "$tmp/beta two" checkout -q --detach
+git init -q --bare -b main "$tmp/bare.git"
 
 a="$tmp/alpha"
 b="$tmp/beta two"
@@ -133,6 +134,19 @@ expect deny  'in a heredoc substitution'        "$a"  $'cat <<EOF\n$(git push)\n
 expect deny  'in the first of two heredocs'     "$a"  $'cat <<A - <<\'B\'\n$(git push)\nA\nx\nB' ''
 expect deny  'after an apostrophe in a comment' "$a"  $'# don\'t\ngit commit -m x' ''
 
+expect deny  'under sudo with a user'           "$a"  'sudo -u me git push' ''
+expect deny  'under nice with a number'         "$a"  'nice -n 5 git push' ''
+expect deny  'under env with options'           "$a"  'env -i -u X Y=1 git push' ''
+expect deny  'under timeout with options'       "$a"  'timeout -k 5 -s KILL 60 git push' ''
+expect deny  'under env in another folder'      "$a"  'env -C "../beta two" git push' "$at_a"
+expect deny  'after a redirect'                 "$a"  '>log 2>&1 git push' ''
+expect ask   'after a cd that hides errors'     "$a"  'cd sub 2>/dev/null && git push' "$at_a"
+expect deny  'in a case with no space'          "$a"  'case x in x)git push;; esac' ''
+expect deny  'through find'                     "$a"  'find . -exec git push \;' ''
+expect deny  'git-dir set after a space'        "$a"  'git --git-dir ../x/.git push' "$at_a"
+expect deny  'push from a bare repo'            "$tmp/bare.git" 'git push' ''
+expect ask   'push from a bare repo, named'     "$tmp/bare.git" 'git push' "$(at bare.git main none)"
+
 # Other commands that put commits on a branch, here or on GitHub.
 expect ask   'merge, named'                     "$a"  'git merge --ff-only topic' "$at_a"
 expect ask   'merge, then clean up'             "$a"  'git merge --ff-only topic && git worktree remove x && git branch -d topic' "$at_a"
@@ -145,6 +159,8 @@ expect allow 'git merge-base'                  "$a"  'git merge-base main topic'
 expect deny  'gh pr create with no location'    "$a"  'gh pr create --fill' ''
 expect ask   'gh pr merge, named'               "$a"  'gh pr merge 12 --squash' "$at_a"
 expect ask   'gh pr merge in a named repo'      "$a"  'gh pr merge 12 --repo me/other' ''
+expect ask   'gh with the repo first'           "$a"  'gh -R me/other pr merge 3' ''
+expect ask   'gh pr with the repo first'        "$a"  'gh pr --repo me/other merge 3' ''
 expect allow 'gh pr view'                       "$a"  'gh pr view 12' ''
 
 # Text that only mentions a commit is not one.
@@ -171,6 +187,12 @@ tool=PowerShell
 expect ask   'PowerShell, named'                "$a"  'git commit -m x' "$at_a"
 expect deny  'PowerShell, a quoted path to git' "$a"  '& "C:\Program Files\Git\bin\git.exe" commit -m x' ''
 expect deny  'PowerShell, over two lines'       "$a"  $'git `\ncommit -m x' ''
+expect deny  'PowerShell, in a tight block'     "$a"  'if ($?) {git push}' ''
+expect deny  'PowerShell, in a block after )'   "$a"  'if ($?){git push}' ''
+expect deny  'PowerShell, Start-Process'        "$a"  'Start-Process git -ArgumentList push' ''
+expect deny  'PowerShell, after a block comment' "$a" $'<# it\'s #>\ngit push' ''
+expect allow 'PowerShell, in a block comment'   "$a"  $'<#\ngit push\n#>\nls' ''
+expect ask   'PowerShell, braces in a variable' "$a"  'git commit -m ${msg}' "$at_a"
 expect ask   'PowerShell, a here-string'        "$a"  $'git commit -m @\'\nFix it\'s\n\ncd elsewhere\ngit push\n\'@' "$at_a"
 
 exit "$failed"
